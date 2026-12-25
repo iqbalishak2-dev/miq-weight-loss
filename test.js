@@ -51,4 +51,16 @@ for (let i = 0; i < 26; i++) {
   assert.equal(a1.length, 3); assert.equal(a1.some(x => x.id === 'weigh'), i >= 2); assert(!a1.some(x => x.id === a1.find(y => y.id === 'ch').kind));
   z.weights.push({ date: day, kg: 79 }); z.days[day] = { water: 3000, sleep: 8, exercise: 30 }; assert.equal(ids(C.plan(z, day)), ids(a1)); assert(C.plan(z, day).filter(x => x.id !== 'ch').every(x => x.done)); z.weights.pop(); delete z.days[day];
 }
+// Library
+const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
+assert.equal(L.SESSIONS.length, 10); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 10);
+for (const id of Object.keys(L.EX)) assert(moves.includes(id), 'no drawing for ' + id);
+for (const s of L.SESSIONS) {
+  assert(L.EX[s.art] && L.LOG_AS[s.type] && L.GROUPS.includes(s.type)); const tl = L.timeline(s, 2, 'Do-San');
+  tl.forEach((x, i) => { assert.equal(x.kind, i % 2 ? 'work' : 'rest'); if (i % 2) assert.equal(tl[i - 1].name, x.name); }); assert(tl[0].first);
+  for (const id of new Set(tl.filter(x => x.side).map(x => x.id))) { const w = tl.filter(x => x.id === id && x.kind === 'work'); assert.equal(w.filter(x => x.mirror).length * 2, w.length); }
+  assert(L.minutes(s) >= 4 && L.minutes(s) <= 15); if (s.tul) assert(tl.some(x => x.name === 'Do-San'));
+}
+assert.deepEqual(L.TUL.map(x => x[1]), [19, 21, 24, 28, 38, 32, 37, 29, 30]);
+for (let i = 0; i < 40; i++) assert(L.pick(i, ['Taekwondo']) && L.pick(i));
 console.log('All checks passed');

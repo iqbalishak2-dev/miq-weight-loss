@@ -4,10 +4,12 @@ const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+/* These float above whichever dialog is open. park() brings them home before a dialog's contents are replaced. */
+const FLOAT = [$('#toast'), $('#medal'), $('#fx')], park = () => document.body.append(...FLOAT), host = () => PL ? player : sheet.open ? sheet : document.body;
 const view = $('#view'), nav = $('#nav'), sheet = $('#sheet');
 
 /* ---------- state ---------- */
-let S = load(), known = new Set(), PH = [], wtab = 'log', week = C.monday(C.today()), tab = 'home', range = 30, ciDate = C.today(), shownKg = null, step = 0, draft = null, pending = null;
+let S = load(), known = new Set(), PH = [], wtab = 'lib', week = C.monday(C.today()), tab = 'home', range = 30, ciDate = C.today(), shownKg = null, step = 0, draft = null, pending = null;
 function load() {
   try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.v === 1) return Object.assign(C.blank(), r); } catch {}
   return C.blank();
@@ -24,7 +26,7 @@ const meet = () => { known = new Set(earned().map(m => m.id)); };
 let medalT;
 function medal(m) {
   const el = $('#medal'); el.innerHTML = `<span class="coin on">${m.mark}</span><span><small>Milestone</small><b>${m.label}</b></span>`;
-  (sheet.open ? sheet : document.body).append(el); clearTimeout(medalT); medalT = setTimeout(() => { el.classList.add('on'); buzz([15, 60, 25]); medalT = setTimeout(() => el.classList.remove('on'), 4200); }, 700);
+  host().append(el); clearTimeout(medalT); medalT = setTimeout(() => { el.classList.add('on'); buzz([15, 60, 25]); medalT = setTimeout(() => el.classList.remove('on'), 4200); }, 700);
 }
 const U = () => S.settings.unit, W = kg => C.fmt(kg, U());
 const day = d => S.days[d] || {};
@@ -50,6 +52,7 @@ const P = {
   meal: '<path d="M7 4v16M4.500 4v4.500a2.500 2.500 0 0 0 5 0V4M17 20v-6.500M17 13.500c-2 0-3-1.700-3-4.500s1.200-5 3-5z"/>', clock: '<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M9.500 3h5"/>',
   tape: '<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8v3M11 8v4M15 8v3M19 8v0"/>', cam: '<path d="M4 8.500h3.500L9 6h6l1.500 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.500" r="3.300"/>',
   cal: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>',
+  sound: '<path d="M4 9.5v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>',
   alert: '<path d="M12 4 2.800 19.500h18.400zM12 10v4.500M12 17v.1"/>'
 };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -88,7 +91,7 @@ let toastT;
 function toast(msg, label, fn) {
   const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${label ? `<button type="button">${esc(label)}</button>` : ''}`;
   if (label) $('button', t).onclick = () => { t.classList.remove('on'); fn(); };
-  (sheet.open ? sheet : document.body).append(t);
+  host().append(t);
   t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), label ? 7000 : 3500);
 }
 
@@ -151,7 +154,7 @@ const myBelt = () => C.belt(C.streak(S, C.today()).best);
 const HI = { ready: ['Ready when you are.', 'Pick one thing and start.'], rest: ['Well rested.', 'Good sleep counts too.'], kick: ['Strong work today.', 'That one landed!'], proud: ['All done for today!', 'Enjoy the rest of your day.'] };
 function poseNow() {
   const t = C.today(), pl = C.plan(S, t);
-  return pl.every(x => x.done) ? 'proud' : pl.find(x => x.id === 'ch').done || C.exerciseMin(S, t) >= 20 ? 'kick' : day(t).sleep ? 'rest' : 'ready';
+  return pl.every(x => x.done) ? 'proud' : pl.find(x => x.id === 'ch').done || S.workouts.some(w => w.date === t) || C.exerciseMin(S, t) >= 20 ? 'kick' : day(t).sleep ? 'rest' : 'ready';
 }
 function sceneView(pose = poseNow(), alt = 0) {
   const k = C.streak(S, C.today()), b = C.belt(k.best);
@@ -164,7 +167,7 @@ function planCard() {
     const sub = x.id === 'ch' ? `Challenge${x.goal > 1 || x.step ? ` · ${x.kind === 'water' ? `${litres(x.n)} / ${litres(x.goal)} L` : `${num(Math.min(x.n, x.goal))} / ${num(x.goal)} ${x.unit}`}` : ''}` : x.id === 'water' ? `${litres(x.n)} / ${litres(x.goal)} L` : x.id === 'move' ? `${x.n} / 20 min` : x.id === 'weigh' ? (x.done ? `${W(C.currentKg(S))} ${U()}` : S.weights.length ? `Last: ${nice(C.latest(S).date)}` : 'First entry') : x.done ? `${day(t).sleep} hours` : 'How long did you sleep?';
     const btn = (act, v, l, ic = 'plus', cls = '') => `<button type="button" class="icon ${cls}" data-act="${act}" data-v="${v}" aria-label="${l}">${I(ic)}</button>`;
     const water = x.id === 'water' || x.kind === 'water';
-    const act = water ? btn('p-water', 250, 'Add 250 ml of water') : x.step ? (x.n ? btn('ch', -x.step, `Take back ${x.step} ${x.unit}`, 'minus') : '') + (x.done ? '' : btn('ch', x.step, `Add ${x.step} ${x.unit}`)) : x.done ? '' : x.id === 'weigh' ? btn('add', '', 'Log weight') : x.id === 'move' || x.kind === 'move' ? btn('workout', '', 'Log a workout') : btn('p-check', x.id === 'sleep' ? 'sleep' : { steps: 'steps', sleep: 'sleep', note: 'note', meals: 'meals' }[x.kind], 'Open check-in', 'right');
+    const act = water ? btn('p-water', 250, 'Add 250 ml of water') : x.step ? (x.n ? btn('ch', -x.step, `Take back ${x.step} ${x.unit}`, 'minus') : '') + (x.done ? '' : btn('ch', x.step, `Add ${x.step} ${x.unit}`)) : x.done ? '' : x.id === 'weigh' ? btn('add', '', 'Log weight') : x.id === 'move' || x.kind === 'move' ? btn('p-train', '', 'Choose a session', 'right') : btn('p-check', x.id === 'sleep' ? 'sleep' : { steps: 'steps', sleep: 'sleep', note: 'note', meals: 'meals' }[x.kind], 'Open check-in', 'right');
     const p = Math.min(1, x.n / x.goal);
     return `<li class="${x.done ? 'done' : ''}" data-task="${x.id}"><span class="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100" class="p" style="stroke-dasharray:${(p * 100).toFixed(1)} 200;opacity:${p ? 1 : 0}"/></svg>${I(x.done ? 'tick' : PICON[x.id])}</span><span class="t"><b>${x.text}</b><em>${sub}</em><span class="sr">${x.done ? 'Done' : ''}</span></span>${act}</li>`;
   };
@@ -186,10 +189,11 @@ const blankArt = (art, title, text, btns = '') => `<div class="blank">${art}<h3>
 const VIEWS = {
   training() {
     const m = C.monday(C.today()), wk = C.weekStats(S, m), list = [...S.workouts].sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
-    const head = `<header class="top"><div><h1>Training</h1><p>${wk.workouts} ${wk.workouts === 1 ? 'workout' : 'workouts'} this week</p></div>${wtab === 'log' ? `<button type="button" class="btn" data-act="workout">${I('plus')}Workout</button>` : ''}</header><div class="seg full" role="group" aria-label="Training view">${[['log', 'Workouts'], ['timer', 'Timer']].map(([k, l]) => `<button type="button" data-act="wtab" data-v="${k}" aria-pressed="${wtab === k}">${l}</button>`).join('')}</div>`;
+    const head = `<header class="top"><div><h1>Training</h1><p>${wk.workouts} ${wk.workouts === 1 ? 'workout' : 'workouts'} this week</p></div>${wtab === 'log' ? `<button type="button" class="btn" data-act="workout">${I('plus')}Workout</button>` : ''}</header><div class="seg full" role="group" aria-label="Training view">${[['lib', 'Library'], ['log', 'History'], ['timer', 'Timer']].map(([k, l]) => `<button type="button" data-act="wtab" data-v="${k}" aria-pressed="${wtab === k}">${l}</button>`).join('')}</div>`;
     if (wtab === 'timer') return head + timerView();
+    if (wtab === 'lib') return head + libraryView();
     return head + `<section class="card"><h2>This week</h2>${bars(wk)}</section>
-      <h2 class="out">History</h2>${list.length ? `<ul class="card list">${list.map(w => `<li><button type="button" data-act="ed-workout" data-v="${w.id}"><span><b>${esc(w.name || w.type)}</b><em>${nice(w.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${w.name ? ` · ${w.type}` : ''}${w.ex.length ? ` · ${w.ex.length} ${w.ex.length === 1 ? 'exercise' : 'exercises'}` : ''}</em></span><span class="num">${w.min}<small>${w.km ? `min · ${num(w.km)} km` : 'min'}</small></span></button></li>`).join('')}</ul>` : `<div class="card">${blankArt(Art.bag(myBelt().color), 'Your first session starts here', 'Log one you have done, or start the timer and train now.', '<div class="pair"><button type="button" class="btn grow" data-act="workout">Log a workout</button><button type="button" class="btn ghost grow" data-act="wtab" data-v="timer">Open timer</button></div>')}</div>`}`;
+      <h2 class="out">History</h2>${list.length ? `<ul class="card list">${list.map(w => `<li><button type="button" data-act="ed-workout" data-v="${w.id}"><span><b>${esc(w.name || w.type)}</b><em>${nice(w.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${w.name ? ` · ${w.type}` : ''}${w.ex.length ? ` · ${w.ex.length} ${w.ex.length === 1 ? 'exercise' : 'exercises'}` : ''}</em></span><span class="num">${w.min}<small>${w.km ? `min · ${num(w.km)} km` : 'min'}</small></span></button></li>`).join('')}</ul>` : `<div class="card">${blankArt(Art.bag(myBelt().color), 'Your first session starts here', 'Follow one from the library, or log one you have done.', '<div class="pair"><button type="button" class="btn grow" data-act="wtab" data-v="lib">Open library</button><button type="button" class="btn ghost grow" data-act="workout">Log a workout</button></div>')}</div>`}`;
   },
   progress() {
     const ms = C.milestones(S, C.today()), got = ms.filter(m => m.ok).length, M = S.measures, first = M[0], last = M.at(-1);
@@ -342,7 +346,7 @@ function go(t) { if (t === 'checkin' && tab !== t) ciDate = C.today(); if (t ===
 addEventListener('hashchange', () => { if (sheet.open) sheet.close(); const t = location.hash.slice(1); tab = VIEWS[t] ? t : 'home'; if (S.profile) render(); });
 
 /* ---------- weight sheet ---------- */
-function openSheet(html) { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+function openSheet(html) { park(); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
 const head = t => `<div class="row"><h2 id="sheet-title">${t}</h2><button type="button" class="icon" data-act="close" aria-label="Close">${I('x')}</button></div>`;
 function weightSheet(date) {
   const old = date && S.weights.find(w => w.date === date), u = U(), kg = old ? old.kg : C.currentKg(S);
@@ -462,7 +466,7 @@ function saveWorkout(f) {
   const x = new FormData(f), n = k => parseFloat(x.get(k)), type = x.get('type'), min = Math.round(n('min')), date = x.get('date'), id = f.dataset.id, old = S.workouts.find(w => w.id === id);
   if (!C.within(min, [1, 1440])) return showErr(f, { error: 'Enter a duration between 1 and 1440 minutes.', at: 'min' });
   if (!C.isDate(date) || date > C.today()) return showErr(f, { error: 'Choose a date that is not in the future.', at: 'date' });
-  const w = { id: id || 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, type, min, name: x.get('name').trim(), note: x.get('note').trim(), ex: [] };
+  const w = { ...(old?.lib && { lib: old.lib }), id: id || 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, type, min, name: x.get('name').trim(), note: x.get('note').trim(), ex: [] };
   if (DIST.includes(type)) { if (x.get('km')) { if (!C.within(n('km'), [.01, 1000])) return showErr(f, { error: 'Enter a distance between 0.01 and 1000 km.', at: 'km' }); w.km = n('km'); } }
   else for (const r of $$('.ex', f)) {
     const g = k => $(`[data-e=${k}]`, r), e = { name: g('name').value.trim() }, any = ['sets', 'reps', 'kg'].some(k => g(k).value);
@@ -531,6 +535,101 @@ function timerBoot() {
   if (tab === 'training') render(true); else paintNavTimer();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && T.run) { awake(true); timerTick(); } });
+
+/* ---------- library and guided player ---------- */
+let group = 'All', PL = null, plTick;
+const player = $('#player');
+const thumb = (id, mirror) => Art.still(id, myBelt().color, mirror);
+function libraryView() {
+  const top = Lib.pick(C.dayNum(C.today()), S.profile.likes), list = Lib.SESSIONS.filter(s => group === 'All' || s.type === group), did = id => S.workouts.filter(w => w.lib === id).length;
+  return `<button type="button" class="card feature" data-act="lib-open" data-v="${top.id}"><span class="f-art">${thumb(top.art)}</span><span class="f-txt"><em>Suggested today</em><b>${top.name}</b><span>${Lib.minutes(top)} min · ${top.level}</span></span></button>
+    <div class="chips" role="group" aria-label="Filter sessions">${Lib.GROUPS.map(g => `<button type="button" data-act="lib-group" data-v="${g}" aria-pressed="${group === g}">${g}</button>`).join('')}</div>
+    <div class="lib">${list.map(s => `<button type="button" class="card lib-i" data-act="lib-open" data-v="${s.id}">${thumb(s.art)}<b>${s.name}</b><span class="hint">${Lib.minutes(s)} min · ${s.level}</span>${did(s.id) ? `<span class="did">${I('tick')}${did(s.id)}×</span>` : ''}</button>`).join('')}</div>`;
+}
+let LS = null;
+function sessionSheet(id) {
+  const s = Lib.SESSIONS.find(x => x.id === id); LS = { s, rounds: s.rounds, tul: S.settings.tul || 'Chon-Ji' };
+  openSheet(`${head(s.name)}<div class="ses"><div class="stage"></div><p class="cap" aria-live="polite"></p><p>${s.why}</p>
+    ${s.tul ? `<fieldset><legend>Pattern</legend><div class="chips wrap">${Lib.TUL.map(([n, m]) => `<button type="button" data-act="lib-tul" data-v="${n}" aria-pressed="${LS.tul === n}">${n}<small>${m}</small></button>`).join('')}</div><p class="hint">The number is how many movements it has.</p></fieldset>` : ''}
+    <div class="stepper"><span>Rounds</span><button type="button" class="icon" data-act="lib-round" data-v="-1" aria-label="Fewer rounds">${I('minus')}</button><b id="l-r"></b><button type="button" class="icon" data-act="lib-round" data-v="1" aria-label="More rounds">${I('plus')}</button></div>
+    <button type="button" class="btn wide big" data-act="lib-start"></button><ol class="steps"></ol><p class="hint">Move at your own pace. Stop if anything hurts, and check with a doctor first if you have an injury or a health condition.</p></div>`);
+  paintSession(); sheet.scrollTop = 0;
+}
+function paintSession() {
+  const { s, rounds, tul } = LS, name = x => x[0] === 'tul' ? tul : Lib.EX[x[0]][0], li = x => `<li><button type="button" data-act="lib-see" data-v="${x[0]}">${thumb(x[0])}<span><b>${name(x)}</b><em>${x[2] || (Lib.EX[x[0]][2] ? `${x[1]} sec each leg` : `${x[1]} sec`)}</em></span></button></li>`;
+  $('#l-r').textContent = rounds; $('[data-act=lib-start]', sheet).textContent = `Start · ${Lib.minutes(s, rounds)} min`;
+  $('.steps', sheet).innerHTML = `<li class="part">Warm up</li>${s.warm.map(li).join('')}<li class="part">Main${rounds > 1 ? `, ${rounds} rounds` : ''}</li>${s.main.map(li).join('')}<li class="part">Cool down</li>${s.cool.map(li).join('')}`;
+  if (!LS.see) seeMove(s.art);
+}
+function seeMove(id) { LS.see = id; Art.play($('.stage', sheet), id, myBelt().color); $('.cap', sheet).innerHTML = `<b>${id === 'tul' ? LS.tul : Lib.EX[id][0]}</b> ${Lib.EX[id][1]}`; }
+
+/* Only voices built into the device are used, so nothing is sent anywhere. */
+const sayIt = t => { if (S.settings.mute) return; try { const v = speechSynthesis.getVoices().find(x => x.localService && x.lang.startsWith('en')); if (!v) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; speechSynthesis.speak(u); } catch {} };
+const ding = (f, ms) => { if (!S.settings.mute) beep(f, ms); };
+function startSession() {
+  const { s, rounds, tul } = LS; if (T.run) timerGo();
+  if (s.tul && S.settings.tul !== tul) { S.settings.tul = tul; save(); }
+  try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); speechSynthesis?.getVoices(); } catch {}
+  PL = { s, tul, segs: Lib.timeline(s, rounds, tul), i: 0, acc: 0, at: Date.now(), run: true, spent: 0, state: 'go' };
+  sheet.close(); player.showModal(); showSeg(); clearInterval(plTick); plTick = setInterval(playerTick, 150); awake(true);
+}
+const segTime = () => PL.acc + (PL.run ? (Date.now() - PL.at) / 1000 : 0);
+/* Time counted towards the saved workout: everything except pauses and skipped parts. */
+const bank = () => { PL.spent += Math.min(segTime(), PL.segs[PL.i].sec); };
+function showSeg() {
+  const { segs, i } = PL, g = segs[i], rest = g.kind === 'rest', n = segs.filter(x => x.kind === 'work').length, k = segs.slice(0, i + 1).filter(x => x.kind === 'work').length, next = segs.slice(i + 1).find(x => x.kind === 'work');
+  const total = segs.reduce((a, x) => a + x.sec, 0);
+  park(); player.className = rest ? 'rest' : ''; player.innerHTML = `<div class="p-top"><button type="button" class="icon" data-act="pl-quit" aria-label="End session">${I('x')}</button><span>${PL.s.name}</span><button type="button" class="icon" data-act="pl-mute" aria-pressed="${!!S.settings.mute}" aria-label="Mute sounds">${I(S.settings.mute ? 'mute' : 'sound')}</button></div>
+    <div class="p-bar" aria-hidden="true">${segs.map((x, j) => x.kind === 'work' ? `<i style="flex:${x.sec}" class="${j < i ? 'on' : j === i || (rest && j === i + 1) ? 'now' : ''}"></i>` : '').join('')}</div>
+    <div class="stage" ${PL.run ? '' : 'data-hold'}></div>
+    <div class="p-info" aria-live="polite"><p class="hint">${rest ? (g.first ? 'Get ready' : 'Rest. Next up') : `${k} of ${n}${g.round ? ` · round ${g.round}` : ''}`}</p><h2 id="p-name">${g.name}</h2>${g.side ? `<p class="side">${g.side}</p>` : ''}<p class="tip">${g.tip}</p></div>
+    <p class="p-clock" role="timer"></p><div class="p-ring"><i></i></div>
+    <div class="p-btns"><button type="button" class="icon" data-act="pl-prev" aria-label="Previous" ${i < 2 ? 'disabled' : ''}>${I('left')}</button><button type="button" class="btn big" data-act="pl-go">${PL.run ? 'Pause' : 'Resume'}</button><button type="button" class="icon" data-act="pl-next" aria-label="Skip">${I('right')}</button></div><p class="hint center p-next">${rest ? '' : next ? `Next: ${next.name}${next.side ? `, ${next.side.toLowerCase()}` : ''}` : 'Last one'}</p>`;
+  player.setAttribute('aria-label', PL.s.name); Art.play($('.stage', player), g.id, myBelt().color, g.mirror); PL.cue = 0; paintPlayer();
+  if (rest) sayIt(`${g.first ? 'Get ready.' : 'Rest. Next,'} ${g.name}${g.side ? `, ${g.side}` : ''}`);
+}
+function paintPlayer() { const g = PL.segs[PL.i], t = segTime(); $('.p-clock', player).textContent = mmss(Math.ceil(Math.max(0, g.sec - t))); $('.p-ring i', player).style.transform = `scaleX(${Math.max(0, 1 - t / g.sec)})`; }
+function playerTick() {
+  if (!PL || PL.state !== 'go' || !PL.run) return; const g = PL.segs[PL.i], left = g.sec - segTime();
+  if (left <= 0) return step1(1, true);
+  const n = Math.ceil(left); if (n <= 3 && n !== PL.cue) { PL.cue = n; ding(700, 90); } paintPlayer();
+}
+function step1(d, natural) {
+  bank(); let i = PL.i + d; if (d < 0) { i = PL.i - 1; while (i > 0 && PL.segs[i].kind !== 'rest') i--; if (PL.segs[PL.i].kind === 'work' && i === PL.i - 1 && i > 0) { i--; while (i > 0 && PL.segs[i].kind !== 'rest') i--; } }
+  if (i >= PL.segs.length) return endSession(true);
+  PL.i = Math.max(0, i); PL.acc = 0; PL.at = Date.now(); if (natural) { ding(PL.segs[PL.i].kind === 'work' ? 1040 : 520, 350); buzz(160); } showSeg();
+}
+function holdSession(run) {
+  if (PL.run === run) return; if (run) PL.at = Date.now(); else PL.acc = segTime(); PL.run = run; awake(run);
+  const st = $('.stage', player), b = $('[data-act=pl-go]', player); if (st) run ? delete st.dataset.hold : st.dataset.hold = ''; if (b) b.textContent = run ? 'Pause' : 'Resume';
+}
+function askQuit() {
+  if (PL.state === 'done') return closeSession(); if (PL.state === 'quit') return; holdSession(false); PL.state = 'quit'; const min = Math.floor((PL.spent + Math.min(PL.acc, PL.segs[PL.i].sec)) / 60);
+  park(); player.className = 'end'; player.innerHTML = `<div class="blank">${Art.rest(myBelt().color)}<h3>Stop here?</h3><p>${min ? `You have done ${min} min. That still counts.` : 'You have only just started. Sessions under a minute are not saved.'}</p></div><div class="form"><button type="button" class="btn wide big" data-act="pl-back">Keep going</button>${min ? '<button type="button" class="btn ghost wide" data-act="pl-save">Save and finish</button>' : ''}<button type="button" class="btn text wide" data-act="pl-leave">Leave without saving</button></div>`;
+}
+function endSession(full) {
+  clearInterval(plTick); awake(false); if (!full) PL.spent += Math.min(PL.acc, PL.segs[PL.i].sec);
+  const min = Math.round(PL.spent / 60), s = PL.s; PL.state = 'done'; PL.run = false; let won = false;
+  if (min >= 1) { const w = { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: C.today(), type: Lib.LOG_AS[s.type], min, name: s.tul ? `${s.name}: ${PL.tul}` : s.name, note: '', ex: [], lib: s.id }; PL.undo = snap(); const r = setWorkouts(S.workouts.concat(w), [w.date]); if (!r) { PL.undo(); PL.undo = null; PL.failed = true; } else won = r.won; }
+  const saved = min >= 1 && !PL.failed;
+  park(); player.className = 'end'; player.innerHTML = `<div class="blank">${Art.scene(saved ? 'proud' : 'ready', myBelt().color)}<h3>${full ? 'Session complete' : 'Good work'}</h3><p>${saved ? `${s.name}, ${min} min. Saved to your workouts.${won ? ' Challenge completed!' : ''}` : PL.failed ? 'It could not be saved because storage is full or blocked.' : 'That was under a minute, so it was not saved.'}</p></div><div class="form"><button type="button" class="btn wide big" data-act="pl-done">Done</button>${saved ? '<button type="button" class="btn text wide" data-act="pl-undo">Remove from my workouts</button>' : ''}</div>`;
+  if (saved) { player.append(...FLOAT); ding(1040, 600); buzz([120, 80, 250]); sayIt('Session complete. Well done.'); setTimeout(() => $('.art', player) && burstAt($('.art', player), 90), 250); }
+}
+function closeSession() { clearInterval(plTick); awake(false); try { speechSynthesis?.cancel(); } catch {} PL = null; park(); player.close(); player.innerHTML = ''; render(true); }
+player.addEventListener('cancel', e => { e.preventDefault(); if (PL) askQuit(); });
+/* Some browsers close a dialog on a second Back press without asking. */
+player.addEventListener('close', () => { if (PL) { if (PL.state === 'done') closeSession(); else { player.showModal(); askQuit(); } } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && PL?.state === 'go' && PL.run) holdSession(false); });
+addEventListener('hashchange', () => { if (PL) closeSession(); });
+const PLAY = {
+  'lib-group': b => { group = b.dataset.v; const x = $('.chips').scrollLeft; render(true); $('.chips').scrollLeft = x; $(`[data-act=lib-group][data-v=${group}]`).focus({ preventScroll: true }); }, 'lib-open': b => sessionSheet(b.dataset.v), 'lib-see': b => { seeMove(b.dataset.v); sheet.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); },
+  'lib-tul': b => { LS.tul = b.dataset.v; $$('[data-act=lib-tul]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz(8); paintSession(); if (LS.see === 'tul') seeMove('tul'); },
+  'lib-round': b => { LS.rounds = Math.min(6, Math.max(1, LS.rounds + +b.dataset.v)); buzz(5); paintSession(); }, 'lib-start': startSession,
+  'pl-go': () => { buzz(10); holdSession(!PL.run); }, 'pl-next': () => step1(1), 'pl-prev': () => step1(-1), 'pl-quit': askQuit, 'pl-back': () => { PL.state = 'go'; PL.run = false; showSeg(); holdSession(true); },
+  'pl-save': () => endSession(false), 'pl-leave': closeSession, 'pl-done': () => { wtab = 'lib'; closeSession(); }, 'pl-undo': () => { PL.undo(); closeSession(); toast('Removed from your workouts'); },
+  'pl-mute': b => { S.settings.mute = !S.settings.mute; save(); if (S.settings.mute) try { speechSynthesis.cancel(); } catch {} b.innerHTML = I(S.settings.mute ? 'mute' : 'sound'); b.setAttribute('aria-pressed', S.settings.mute); },
+  'p-train': () => { wtab = 'lib'; go('training'); }
+};
 
 /* ---------- measurements ---------- */
 function measureSheet(date) {
@@ -632,7 +731,7 @@ const ACT = {
   'do-restore': async () => { const r = pending; pending = null; if (r) swap(r.state, 'Backup restored', r.photos && await Promise.all(r.photos.map(async p => ({ date: p.date, blob: await (toBlob(p.data)) })))); },
   wipe: () => openSheet(`${head('Delete all my data?')}<p class="hint">This removes your profile, weights, workouts, photos and every check-in from this device. Without a backup file they cannot be recovered later.</p><div class="form"><button type="button" class="btn wide" data-act="backup-first">Back up first</button><button type="button" class="btn ghost wide" data-act="do-wipe">Delete everything</button><button type="button" class="btn text wide" data-act="close">Cancel</button></div>`),
   'backup-first': () => { sheet.close(); backup(); }, 'do-wipe': () => swap(C.blank(), 'All data deleted', []),
-  ...MORE
+  ...MORE, ...PLAY
 };
 document.addEventListener('click', e => { if (e.target === sheet) return sheet.close(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act]?.(b); });
 document.addEventListener('submit', e => {
@@ -660,7 +759,8 @@ document.addEventListener('change', e => {
   if ((t.id === 'steps' || t.id === 'exercise') && t.getAttribute('aria-invalid') === 'true') { t.value = day(ciDate)[t.id] || ''; t.removeAttribute('aria-invalid'); toast('That number is out of range, so it was not saved.'); }
   if (g) { if (C.within(g[2], [g[0], g[1]])) { S.settings[t.id] = g[2]; if (save()) toast('Goal saved'); } else { t.value = t.id === 'waterGoal' ? S.settings.waterGoal / 1000 : S.settings.stepGoal; toast('That goal is out of range, so it was not saved.'); } }
 });
-sheet.addEventListener('close', () => document.body.append($('#toast'), $('#medal')));
+sheet.addEventListener('close', () => $('.stage', sheet)?.replaceChildren());
+sheet.addEventListener('close', () => PL || park());
 /* Another tab changed the data, or the phone was left open past midnight. */
 addEventListener('storage', e => { if (e.key === KEY) { S = load(); meet(); loadPhotos(); if (sheet.open) sheet.close(); render(true); } });
 let seen = C.today();

@@ -147,6 +147,8 @@
     if (g.unit === 'lb') out.settings.unit = 'lb';
     if (within(g.waterGoal, [250, 10000])) out.settings.waterGoal = g.waterGoal;
     if (within(g.stepGoal, [500, 100000])) out.settings.stepGoal = g.stepGoal;
+    if (g.mute === true) out.settings.mute = true;
+    if (typeof g.tul === 'string' && /^[A-Za-z-]{1,20}$/.test(g.tul)) out.settings.tul = g.tul;
     let skipped = 0;
     for (const w of Array.isArray(s.weights) ? s.weights : []) {
       if (w && isDate(w.date) && within(w.kg, LIMITS.kg)) putWeight(out, { date: w.date, kg: w.kg, note: String(w.note || '').slice(0, 200) });
@@ -167,6 +169,7 @@
       if (!w || !isDate(w.date) || !within(w.min, [1, 1440])) { skipped++; continue; }
       let id = /^[\w-]{1,40}$/.test(w.id) ? w.id : 'w'; while (ids.has(id)) id += 'x'; ids.add(id);
       const o = { id, date: w.date, min: w.min, type: TYPES.includes(w.type) ? w.type : 'Other', name: String(w.name || '').slice(0, 60), note: String(w.note || '').slice(0, 500), ex: [] };
+      if (/^[a-z]{1,20}$/.test(w.lib)) o.lib = w.lib;
       if (within(w.kcal, [1, 10000])) o.kcal = w.kcal;
       if (within(w.km, [0.01, 1000])) o.km = w.km;
       for (const e of arr(w.ex).slice(0, 60)) if (e && e.name) { const y = { name: String(e.name).slice(0, 60) }; for (const [k, m] of [['sets', 100], ['reps', 1000], ['kg', 1000]]) if (within(e[k], [0.01, m])) y[k] = e[k]; o.ex.push(y); }

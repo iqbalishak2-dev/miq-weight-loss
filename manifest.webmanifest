@@ -9,8 +9,8 @@
   "background_color": "#0B0F17",
   "theme_color": "#0B0F17",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/miq-belt-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/miq-belt-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/miq-belt-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

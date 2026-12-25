@@ -54,6 +54,7 @@ for (let i = 0; i < 26; i++) {
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
 assert.equal(L.SESSIONS.length, 10); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 10);
+for (const s of L.SESSIONS) assert(L.COLOR[s.type]);
 for (const id of Object.keys(L.EX)) assert(moves.includes(id), 'no drawing for ' + id);
 for (const s of L.SESSIONS) {
   assert(L.EX[s.art] && L.LOG_AS[s.type] && L.GROUPS.includes(s.type)); const tl = L.timeline(s, 2, 'Do-San');

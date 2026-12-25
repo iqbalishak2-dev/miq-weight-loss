@@ -160,6 +160,7 @@ function sceneView(pose = poseNow(), alt = 0) {
   const k = C.streak(S, C.today()), b = C.belt(k.best);
   return `<div class="scene" id="scene"><div class="say"><h2>${HI[pose][alt]}</h2><p class="streak">${I('flame')}${k.now}-day streak</p><p class="belt"><i style="background:${b.color}"></i>${b.name} belt</p><p class="hint">${b.next ? `${b.next} belt at a ${b.at}-day streak` : 'Top belt reached'}</p></div><button type="button" class="hero-btn" data-act="poke" aria-label="Say hello">${Art.scene(pose, b.color)}</button></div>`;
 }
+const PCOLOR = { weigh: 'gold', ch: 'red', water: 'blue', move: 'green', sleep: 'green' };
 const PICON = { weigh: 'scale', ch: 'flame', water: 'drop', move: 'move', sleep: 'moon' };
 function planCard() {
   const t = C.today(), pl = C.plan(S, t), n = pl.filter(x => x.done).length, a = C.activeDays(S), m = C.monday(t);
@@ -169,7 +170,7 @@ function planCard() {
     const water = x.id === 'water' || x.kind === 'water';
     const act = water ? btn('p-water', 250, 'Add 250 ml of water') : x.step ? (x.n ? btn('ch', -x.step, `Take back ${x.step} ${x.unit}`, 'minus') : '') + (x.done ? '' : btn('ch', x.step, `Add ${x.step} ${x.unit}`)) : x.done ? '' : x.id === 'weigh' ? btn('add', '', 'Log weight') : x.id === 'move' || x.kind === 'move' ? btn('p-train', '', 'Choose a session', 'right') : btn('p-check', x.id === 'sleep' ? 'sleep' : { steps: 'steps', sleep: 'sleep', note: 'note', meals: 'meals' }[x.kind], 'Open check-in', 'right');
     const p = Math.min(1, x.n / x.goal);
-    return `<li class="${x.done ? 'done' : ''}" data-task="${x.id}"><span class="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100" class="p" style="stroke-dasharray:${(p * 100).toFixed(1)} 200;opacity:${p ? 1 : 0}"/></svg>${I(x.done ? 'tick' : PICON[x.id])}</span><span class="t"><b>${x.text}</b><em>${sub}</em><span class="sr">${x.done ? 'Done' : ''}</span></span>${act}</li>`;
+    return `<li class="k-${PCOLOR[x.id]} ${x.done ? 'done' : ''}" data-task="${x.id}"><span class="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100" class="p" style="stroke-dasharray:${(p * 100).toFixed(1)} 200;opacity:${p ? 1 : 0}"/></svg>${I(x.done ? 'tick' : PICON[x.id])}</span><span class="t"><b>${x.text}</b><em>${sub}</em><span class="sr">${x.done ? 'Done' : ''}</span></span>${act}</li>`;
   };
   return `<section class="card plan" id="plan"><div class="row"><h2>Today's plan</h2><span class="hint">${n} of ${pl.length} done</span></div><ul>${pl.map(row).join('')}</ul>
     <div class="week" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => { const d = C.addDays(m, i); return `<span class="${a.has(d) ? 'on' : ''} ${d === t ? 'now' : ''}"><i>${a.has(d) ? I('tick') : ''}</i>${l}</span>`; }).join('')}</div></section>`;
@@ -240,7 +241,7 @@ const VIEWS = {
     const d = day(ciDate), t = C.today();
     return `<header class="top"><div><h1>Check-in</h1><p>Saves as you go</p></div></header>
       <div class="datebar"><button type="button" class="icon" data-act="day" data-v="-1" aria-label="Previous day">${I('left')}</button><b>${dayName(ciDate)}</b><button type="button" class="icon" data-act="day" data-v="1" aria-label="Next day" ${ciDate >= t ? 'disabled' : ''}>${I('right')}</button></div>
-      <section class="card water"><div class="glass" aria-hidden="true"><div class="fill" id="fill" style="--l:0%"><i></i><i></i></div></div>
+      <section class="card water k-blue"><div class="glass" aria-hidden="true"><div class="fill" id="fill" style="--l:0%"><i></i><i></i></div></div>
         <div class="w-body"><h2>Water</h2><p class="mid"><span id="ml">${litres(d.water || 0)}</span><small>/ ${litres(S.settings.waterGoal)} L</small></p><div class="pair"><button type="button" class="icon" data-act="water" data-v="-250" aria-label="Remove 250 ml">${I('minus')}</button><button type="button" class="btn grow" data-act="water" data-v="250">${I('plus')}250 ml</button></div></div></section>
       <section class="card two"><label>Steps<input id="steps" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0" value="${d.steps || ''}"></label><label>${C.exerciseMin(S, ciDate) > (d.exercise || 0) ? 'Other exercise (min)' : 'Exercise (min)'}<input id="exercise" type="number" inputmode="numeric" min="0" max="1440" step="1" placeholder="0" value="${d.exercise || ''}"></label>${C.exerciseMin(S, ciDate) > (d.exercise || 0) ? `<p class="hint span">Your workouts that day already add ${C.exerciseMin(S, ciDate) - (d.exercise || 0)} min.</p>` : ''}</section>
       <section class="card"><div class="row"><h2><label for="sleep">Sleep</label></h2><p class="mid s" id="sleepv">${d.sleep ? `${d.sleep}<small>hours</small>` : '<small>Not set</small>'}</p></div><input id="sleep" type="range" min="0" max="14" step="0.5" value="${d.sleep || 0}" style="--p:${(d.sleep || 0) / 14}"></section>
@@ -437,8 +438,8 @@ function setMeal(t) {
   $(`[data-sum=${m}]`).textContent = x.text || 'Add'; dayChanged(ciDate);
 }
 function quickSheet() {
-  const b = (act, ic, t, s) => `<button type="button" class="card tile" data-act="${act}"><span class="tile-top">${I(ic)}</span><b>${t}</b><span class="hint">${s}</span></button>`;
-  openSheet(`${head('Log something')}<div class="tiles quick">${b('add', 'scale', 'Weight', `Last: ${W(C.currentKg(S))} ${U()}`)}${b('workout', 'gym', 'Workout', `${C.exerciseMin(S, C.today())} min today`)}${b('q-meal', 'meal', 'Meal', `${C.mealCount(day(C.today()))} logged today`)}${b('q-water', 'drop', 'Water, 250 ml', `${litres(day(C.today()).water || 0)} L today`)}</div>`);
+  const b = (act, ic, t, s, k = 'red') => `<button type="button" class="card tile k-${k}" data-act="${act}"><span class="tile-top">${I(ic)}</span><b>${t}</b><span class="hint">${s}</span></button>`;
+  openSheet(`${head('Log something')}<div class="tiles quick">${b('add', 'scale', 'Weight', `Last: ${W(C.currentKg(S))} ${U()}`, 'gold')}${b('workout', 'gym', 'Workout', `${C.exerciseMin(S, C.today())} min today`)}${b('q-meal', 'meal', 'Meal', `${C.mealCount(day(C.today()))} logged today`)}${b('q-water', 'drop', 'Water, 250 ml', `${litres(day(C.today()).water || 0)} L today`, 'blue')}</div>`);
 }
 
 /* ---------- workouts ---------- */
@@ -542,14 +543,14 @@ const player = $('#player');
 const thumb = (id, mirror) => Art.still(id, myBelt().color, mirror);
 function libraryView() {
   const top = Lib.pick(C.dayNum(C.today()), S.profile.likes), list = Lib.SESSIONS.filter(s => group === 'All' || s.type === group), did = id => S.workouts.filter(w => w.lib === id).length;
-  return `<button type="button" class="card feature" data-act="lib-open" data-v="${top.id}"><span class="f-art">${thumb(top.art)}</span><span class="f-txt"><em>Suggested today</em><b>${top.name}</b><span>${Lib.minutes(top)} min · ${top.level}</span></span></button>
-    <div class="chips" role="group" aria-label="Filter sessions">${Lib.GROUPS.map(g => `<button type="button" data-act="lib-group" data-v="${g}" aria-pressed="${group === g}">${g}</button>`).join('')}</div>
-    <div class="lib">${list.map(s => `<button type="button" class="card lib-i" data-act="lib-open" data-v="${s.id}">${thumb(s.art)}<b>${s.name}</b><span class="hint">${Lib.minutes(s)} min · ${s.level}</span>${did(s.id) ? `<span class="did">${I('tick')}${did(s.id)}×</span>` : ''}</button>`).join('')}</div>`;
+  return `<button type="button" class="card feature k-${Lib.COLOR[top.type]}" data-act="lib-open" data-v="${top.id}"><span class="f-art">${thumb(top.art)}</span><span class="f-txt"><em>Suggested today</em><b>${top.name}</b><span>${Lib.minutes(top)} min · ${top.level}</span></span></button>
+    <div class="chips" role="group" aria-label="Filter sessions">${Lib.GROUPS.map(g => `<button type="button" data-act="lib-group" data-v="${g}" aria-pressed="${group === g}">${Lib.COLOR[g] ? `<i class="kd k-${Lib.COLOR[g]}"></i>` : ''}${g}</button>`).join('')}</div>
+    <div class="lib">${list.map(s => `<button type="button" class="card lib-i k-${Lib.COLOR[s.type]}" data-act="lib-open" data-v="${s.id}">${thumb(s.art)}<b>${s.name}</b><span class="hint">${Lib.minutes(s)} min · ${s.level}</span>${did(s.id) ? `<span class="did">${I('tick')}${did(s.id)}×</span>` : ''}</button>`).join('')}</div>`;
 }
 let LS = null;
 function sessionSheet(id) {
   const s = Lib.SESSIONS.find(x => x.id === id); LS = { s, rounds: s.rounds, tul: S.settings.tul || 'Chon-Ji' };
-  openSheet(`${head(s.name)}<div class="ses"><div class="stage"></div><p class="cap" aria-live="polite"></p><p>${s.why}</p>
+  openSheet(`${head(s.name)}<div class="ses k-${Lib.COLOR[s.type]}"><div class="stage"></div><p class="cap" aria-live="polite"></p><p>${s.why}</p>
     ${s.tul ? `<fieldset><legend>Pattern</legend><div class="chips wrap">${Lib.TUL.map(([n, m]) => `<button type="button" data-act="lib-tul" data-v="${n}" aria-pressed="${LS.tul === n}">${n}<small>${m}</small></button>`).join('')}</div><p class="hint">The number is how many movements it has.</p></fieldset>` : ''}
     <div class="stepper"><span>Rounds</span><button type="button" class="icon" data-act="lib-round" data-v="-1" aria-label="Fewer rounds">${I('minus')}</button><b id="l-r"></b><button type="button" class="icon" data-act="lib-round" data-v="1" aria-label="More rounds">${I('plus')}</button></div>
     <button type="button" class="btn wide big" data-act="lib-start"></button><ol class="steps"></ol><p class="hint">Move at your own pace. Stop if anything hurts, and check with a doctor first if you have an injury or a health condition.</p></div>`);
@@ -579,7 +580,7 @@ const bank = () => { PL.spent += Math.min(segTime(), PL.segs[PL.i].sec); };
 function showSeg() {
   const { segs, i } = PL, g = segs[i], rest = g.kind === 'rest', n = segs.filter(x => x.kind === 'work').length, k = segs.slice(0, i + 1).filter(x => x.kind === 'work').length, next = segs.slice(i + 1).find(x => x.kind === 'work');
   const total = segs.reduce((a, x) => a + x.sec, 0);
-  park(); player.className = rest ? 'rest' : ''; player.innerHTML = `<div class="p-top"><button type="button" class="icon" data-act="pl-quit" aria-label="End session">${I('x')}</button><span>${PL.s.name}</span><button type="button" class="icon" data-act="pl-mute" aria-pressed="${!!S.settings.mute}" aria-label="Mute sounds">${I(S.settings.mute ? 'mute' : 'sound')}</button></div>
+  park(); player.className = `k-${Lib.COLOR[PL.s.type]}${rest ? ' rest' : ''}`; player.innerHTML = `<div class="p-top"><button type="button" class="icon" data-act="pl-quit" aria-label="End session">${I('x')}</button><span>${PL.s.name}</span><button type="button" class="icon" data-act="pl-mute" aria-pressed="${!!S.settings.mute}" aria-label="Mute sounds">${I(S.settings.mute ? 'mute' : 'sound')}</button></div>
     <div class="p-bar" aria-hidden="true">${segs.map((x, j) => x.kind === 'work' ? `<i style="flex:${x.sec}" class="${j < i ? 'on' : j === i || (rest && j === i + 1) ? 'now' : ''}"></i>` : '').join('')}</div>
     <div class="stage" ${PL.run ? '' : 'data-hold'}></div>
     <div class="p-info" aria-live="polite"><p class="hint">${rest ? (g.first ? 'Get ready' : 'Rest. Next up') : `${k} of ${n}${g.round ? ` · round ${g.round}` : ''}`}</p><h2 id="p-name">${g.name}</h2>${g.side ? `<p class="side">${g.side}</p>` : ''}<p class="tip">${g.tip}</p></div>

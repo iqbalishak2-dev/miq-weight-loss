@@ -25,6 +25,8 @@
     { id: 'night', name: 'Evening wind-down', type: 'Stretch', level: 'Easy', why: 'Slow stretches and breathing before bed.', art: 'breathe', warm: [['bend', 40]], main: [['fold', 45], ['butterfly', 50], ['reach', 40]], rounds: 1, rest: 10, cool: [['breathe', 60]] }
   ];
   const GROUPS = ['All', 'Taekwondo', 'Strength', 'Cardio', 'Stretch'];
+  /* One colour per kind of training. The k- classes in styles.css hold the shades. */
+  const COLOR = { Taekwondo: 'red', Strength: 'blue', Cardio: 'gold', Stretch: 'green' };
   /* What a finished session is saved as in the workout history. */
   const LOG_AS = { Taekwondo: 'Taekwondo', Strength: 'Strength', Cardio: 'Other', Stretch: 'Other' };
 
@@ -41,6 +43,6 @@
   const minutes = (s, rounds) => Math.max(1, Math.round(seconds(s, rounds) / 60));
   /* One suggestion a day, rotating, with the user's favourites first when they have some. */
   const pick = (dayNum, likes = []) => { const fav = SESSIONS.filter(s => likes.includes(s.type)), pool = fav.length && dayNum % 3 !== 2 ? fav : SESSIONS; return pool[dayNum % pool.length]; };
-  root.Lib = { EX, TUL, SESSIONS, GROUPS, LOG_AS, timeline, seconds, minutes, pick };
+  root.Lib = { EX, TUL, SESSIONS, GROUPS, COLOR, LOG_AS, timeline, seconds, minutes, pick };
   if (typeof module !== 'undefined') module.exports = root.Lib;
 })(typeof window !== 'undefined' ? window : globalThis);

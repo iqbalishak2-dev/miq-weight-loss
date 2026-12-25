@@ -87,7 +87,7 @@ function frameAt(id, ms) {
   for (let i = 0; i < fr.length; i++) { const [p, go, stay] = fr[i], prev = fr[(i + fr.length - 1) % fr.length][0]; if (t < go) { const q = t / go; return blend(prev, p, q * q * (3 - 2 * q)); } t -= go; if (t < stay) return p; t -= stay; }
   return fr[0][0];
 }
-const disc = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#A3192E"/><circle cx="${x}" cy="${y}" r="${r * .74}" fill="#BC2038"/>`;
+const disc = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--d1,#A3192E)"/><circle cx="${x}" cy="${y}" r="${r * .74}" style="fill:var(--d2,#BC2038)"/>`;
 const floor = (x1, x2) => `<path d="M${x1} 199H${x2}" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>`;
 const svg = (box, inner, cls = '') => `<svg class="art ${cls}" viewBox="${box}" aria-hidden="true">${inner}</svg>`;
 window.Art = {

@@ -21,11 +21,13 @@ function save() {
   if (fresh.length) medal(fresh.at(-1));
   return true;
 }
+/* Badge colour by kind: weight gold, workouts blue, challenges green, streaks red. */
+const badge = id => `k-${/^(kg|target)/.test(id) ? 'gold' : id.startsWith('wo') ? 'blue' : id.startsWith('ch') ? 'green' : 'red'}`;
 const earned = () => S.profile ? C.milestones(S, C.today()).filter(m => m.ok) : [];
 const meet = () => { known = new Set(earned().map(m => m.id)); };
 let medalT;
 function medal(m) {
-  const el = $('#medal'); el.innerHTML = `<span class="coin on">${m.mark}</span><span><small>Milestone</small><b>${m.label}</b></span>`;
+  const el = $('#medal'); el.innerHTML = `<span class="coin on ${badge(m.id)}">${m.mark}</span><span><small>Milestone</small><b>${m.label}</b></span>`;
   host().append(el); clearTimeout(medalT); medalT = setTimeout(() => { el.classList.add('on'); buzz([15, 60, 25]); medalT = setTimeout(() => el.classList.remove('on'), 4200); }, 700);
 }
 const U = () => S.settings.unit, W = kg => C.fmt(kg, U());
@@ -72,9 +74,9 @@ function burst(x, y, n = 40) {
   if (calm.matches) return;
   const c = $('#fx'), g = c.getContext('2d'), r = Math.min(2, devicePixelRatio || 1);
   c.width = innerWidth * r; c.height = innerHeight * r; c.style.display = 'block';
-  const col = ['#FF3B4E', '#FF7582', '#D81E34', '#F4F6FB'];
+  const col = ['#FF3B4E', '#FFC83D', '#4F93FF', '#3CCB7F', '#F4F6FB'];
   const ps = Array.from({ length: n }, (_, i) => { const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 8;
-    return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, w: 4 + Math.random() * 5, h: 2 + Math.random() * 3, r: a, s: (Math.random() - .5) * .3, c: col[i % 4] }; });
+    return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, w: 4 + Math.random() * 5, h: 2 + Math.random() * 3, r: a, s: (Math.random() - .5) * .3, c: col[i % col.length] }; });
   const run = burst.id = (burst.id || 0) + 1, t0 = performance.now(); let last = t0;
   (function f(t) {
     if (run !== burst.id) return;
@@ -203,7 +205,7 @@ const VIEWS = {
     return `<header class="top"><div><h1>Progress</h1><p>See how far you have come</p></div></header>
       ${link('weight', 'scale', 'Weight history', `${W(C.currentKg(S))} ${U()} now, ${S.weights.length} ${S.weights.length === 1 ? 'entry' : 'entries'}`)}
       ${link('review', 'cal', 'Weekly review', 'Your week in numbers, and what comes next')}
-      <section class="card"><div class="row"><h2>Milestones</h2><span class="hint">${got} of ${ms.length}</span></div><ul class="coins">${ms.map(m => `<li class="${m.ok ? 'on' : ''}"><span class="coin ${m.ok ? 'on' : ''}">${m.mark}</span>${m.label}<span class="sr">${m.ok ? ', earned' : ', not yet'}</span></li>`).join('')}</ul></section>
+      <section class="card"><div class="row"><h2>Milestones</h2><span class="hint">${got} of ${ms.length}</span></div><ul class="coins">${ms.map(m => `<li class="${m.ok ? 'on' : ''}"><span class="coin ${badge(m.id)} ${m.ok ? 'on' : ''}">${m.mark}</span>${m.label}<span class="sr">${m.ok ? ', earned' : ', not yet'}</span></li>`).join('')}</ul></section>
       <section class="card"><div class="row"><h2>Before and after</h2><button type="button" class="btn ghost" data-act="photo">${I('cam')}Add photo</button></div>${photoView()}</section>
       <section class="card"><div class="row"><h2>Measurements</h2><button type="button" class="btn ghost" data-act="measure">${I('plus')}Add</button></div>${M.length ? `<dl class="parts">${C.PARTS.filter(latest).map(k => { const df = latest(k) - start(k); return `<div><dt>${cap(k)}</dt><dd>${num(latest(k))}<small>cm</small></dd><span class="hint">${Math.abs(df) < .05 ? (M.filter(x => x[k]).length > 1 ? 'no change' : 'first entry') : `${df > 0 ? '▲' : '▼'} ${num(Math.abs(df))} since ${nice(M.find(x => x[k]).date)}`}</span></div>`; }).join('')}</dl><div class="chips">${[...M].reverse().map(x => `<button type="button" data-act="ed-measure" data-v="${x.date}">${nice(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</button>`).join('')}</div>` : blankArt(Art.tape(myBelt().color), 'The scale is not the whole story', 'Weight can stay the same while your shape changes. Once a month is enough.')}</section>`;
   },

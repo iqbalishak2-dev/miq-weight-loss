@@ -1,7 +1,7 @@
 /* Pure logic: dates, units, progress, chart range, backup checks. No DOM, so it runs in Node tests too. */
 (function (root) {
   const LB = 2.2046226218;
-  const LIMITS = { kg: [25, 350], height: [100, 230], water: [0, 10000], steps: [0, 100000], exercise: [0, 1440], sleep: [0, 24] };
+  const LIMITS = { kg: [25, 350], height: [100, 230], water: [0, 10000], steps: [0, 100000], exercise: [0, 1440], sleep: [0, 24], sun: [0, 600] };
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => iso(new Date());
@@ -36,7 +36,7 @@
   const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'], PARTS = ['waist', 'hips', 'chest', 'arm', 'thigh'];
   const TYPES = ['Strength', 'Taekwondo', 'Running', 'Walking', 'Swimming', 'Cycling', 'Other'];
   const mealCount = d => MEALS.filter(m => d?.meals?.[m]?.text).length;
-  const dayFilled = d => !!d && (['water', 'steps', 'exercise', 'sleep', 'mood', 'energy', 'note'].some(k => d[k]) || mealCount(d) > 0 || !!(d.ch && (d.ch.done || d.ch.n)));
+  const dayFilled = d => !!d && (['water', 'steps', 'exercise', 'sleep', 'sun', 'mood', 'energy', 'note'].some(k => d[k]) || mealCount(d) > 0 || !!(d.ch && (d.ch.done || d.ch.n)));
   /* A day counts when anything was logged on it: a check-in, a weight or a workout. */
   const activeDays = s => new Set([...Object.keys(s.days).filter(k => dayFilled(s.days[k])), ...s.weights.map(w => w.date), ...s.workouts.map(w => w.date)]);
   const weekCheckins = (s, t) => { const a = activeDays(s); let n = 0; for (let i = 0; i < 7; i++) if (a.has(addDays(t, -i))) n++; return n; };
@@ -111,7 +111,7 @@
     const ds = Array.from({ length: 7 }, (_, i) => addDays(m, i)), a = activeDays(s), end = ds[6];
     const avg = k => { const v = ds.map(d => s.days[d]?.[k]).filter(Boolean); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
     const ws = sorted(s.weights), inW = ws.filter(w => w.date >= m && w.date <= end), before = ws.filter(w => w.date < m).at(-1), first = before || inW[0], last = inW.at(-1);
-    return { days: ds, minutes: ds.map(d => exerciseMin(s, d)), workouts: s.workouts.filter(w => w.date >= m && w.date <= end).length, water: avg('water'), sleep: avg('sleep'), steps: avg('steps'),
+    return { days: ds, minutes: ds.map(d => exerciseMin(s, d)), workouts: s.workouts.filter(w => w.date >= m && w.date <= end).length, water: avg('water'), sleep: avg('sleep'), steps: avg('steps'), sun: ds.reduce((n, d) => n + (s.days[d]?.sun || 0), 0),
       challenges: ds.filter(d => s.days[d]?.ch?.done).length, active: ds.filter(d => a.has(d)).length, from: last && first ? first.kg : null, to: last ? last.kg : null };
   };
 
@@ -157,7 +157,7 @@
     for (const [date, d] of Object.entries(s.days && typeof s.days === 'object' ? s.days : {})) {
       if (!isDate(date) || !d || typeof d !== 'object') { skipped++; continue; }
       const c = {};
-      for (const k of ['water', 'steps', 'exercise', 'sleep']) if (within(d[k], LIMITS[k])) c[k] = d[k];
+      for (const k of ['water', 'steps', 'exercise', 'sleep', 'sun']) if (within(d[k], LIMITS[k])) c[k] = d[k];
       for (const [k, max] of [['mood', 5], ['energy', 3]]) if (Number.isInteger(d[k]) && d[k] >= 1 && d[k] <= max) c[k] = d[k];
       if (typeof d.note === 'string') c.note = d.note.slice(0, 1000);
       for (const m of MEALS) { const x = d.meals?.[m]; if (x && typeof x.text === 'string' && x.text) (c.meals ||= {})[m] = { text: x.text.slice(0, 300), ...(within(x.kcal, [1, 10000]) ? { kcal: x.kcal } : {}) }; }

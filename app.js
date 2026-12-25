@@ -47,6 +47,7 @@ const P = {
   moon: '<path d="M19.500 14.200A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700z"/>',
   move: '<path d="M3 12h4l2.500-7 5 14 2.500-7h4"/>',
   left: '<path d="m14.500 5-7 7 7 7"/>', right: '<path d="m9.500 5 7 7-7 7"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>',
   tick: '<path d="m6 12.500 4 4 8-9"/>',
   save: '<path d="M12 4v11m-4.500-4L12 15.500 16.500 11M5 19.500h14"/>', up: '<path d="M12 15.500V4.500M7.500 9 12 4.500 16.500 9M5 19.500h14"/>',
   flame: '<path d="M12 3.500c.5 3.500 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2.200-4.600.3 1.500 1 2.300 1.900 2.600-.4-3.500.2-6.500 1.400-8.500z"/>',
@@ -189,6 +190,8 @@ function refreshHome() {
 }
 const ghost = (msg, btn) => `<div class="sample"><svg viewBox="0 0 320 170" preserveAspectRatio="none" aria-hidden="true"><path d="M10 28 60 46 110 40 160 74 210 88 260 116 310 132V170H10Z" fill="#FF3B4E" fill-opacity=".07"/><path d="M10 28 60 46 110 40 160 74 210 88 260 116 310 132" fill="none" stroke="#FF3B4E" stroke-opacity=".38" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="tag">Example</span><div><p>${msg}</p>${btn}</div></div>`;
 const blankArt = (art, title, text, btns = '') => `<div class="blank">${art}<h3>${title}</h3><p>${text}</p>${btns}</div>`;
+/* One ray for every 5 minutes, so a full sun is an hour. */
+const sunArt = min => `<svg class="sunny" viewBox="0 0 100 100" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<path d="M50 5v13" transform="rotate(${i * 30} 50 50)" class="${i < Math.round(min / 5) ? 'on' : ''}"/>`).join('')}<circle cx="50" cy="50" r="24"/></svg>`;
 const VIEWS = {
   training() {
     const m = C.monday(C.today()), wk = C.weekStats(S, m), list = [...S.workouts].sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
@@ -215,7 +218,7 @@ const VIEWS = {
     return `<header class="top">${backBtn('progress')}<div class="grow"><h1>Weekly review</h1><p>Look back, then pick one next step</p></div></header>
       <div class="datebar"><button type="button" class="icon" data-act="week" data-v="-7" aria-label="Previous week">${I('left')}</button><b>${week === now ? 'This week' : `${nice(week)} – ${nice(C.addDays(week, 6))}`}</b><button type="button" class="icon" data-act="week" data-v="7" aria-label="Next week" ${week >= now ? 'disabled' : ''}>${I('right')}</button></div>
       ${w.active ? '' : `<section class="card">${blankArt(Art.rest(myBelt().color), week === now ? 'A fresh week' : 'A quiet week', week === now ? 'Log anything today and your week starts to fill in.' : 'Nothing was logged. That happens.')}</section>`}
-      <section class="card" ${w.active ? '' : 'hidden'}><dl class="stats six">${box('Weight', w.to === null ? '–' : W(w.to), w.to === null ? '' : U())}${box('Change', ch === null ? '–' : (ch > .049 ? '+' : '') + W(ch), ch === null ? '' : U())}${box('Days logged', w.active, '/ 7')}${box('Workouts', w.workouts)}${box('Avg water', w.water ? litres(w.water) : '–', w.water ? 'L' : '')}${box('Avg sleep', w.sleep ? num(w.sleep) : '–', w.sleep ? 'h' : '')}</dl></section>
+      <section class="card" ${w.active ? '' : 'hidden'}><dl class="stats six">${box('Weight', w.to === null ? '–' : W(w.to), w.to === null ? '' : U())}${box('Change', ch === null ? '–' : (ch > .049 ? '+' : '') + W(ch), ch === null ? '' : U())}${box('Days logged', w.active, '/ 7')}${box('Workouts', w.workouts)}${box('Avg water', w.water ? litres(w.water) : '–', w.water ? 'L' : '')}${box('Avg sleep', w.sleep ? num(w.sleep) : '–', w.sleep ? 'h' : '')}</dl>${w.sun ? `<p class="sun-w k-gold">${I('sun')}Sunning <b>${w.sun} min</b></p>` : ''}</section>
       <section class="card" ${w.active ? '' : 'hidden'}><h2>Exercise</h2>${bars(w)}</section>
       <section class="card form">${[['well', 'What went well?', 'One win from this week'], ['improve', 'What would you do differently?', 'One thing to adjust'], ['next', 'Your goal for next week', 'Small and specific']].map(([k, l, p]) => `<label>${l}<textarea data-rev="${k}" rows="2" maxlength="1000" placeholder="${p}">${esc(r[k])}</textarea></label>`).join('')}<p class="hint">Saves as you type.</p></section>`;
   },
@@ -245,6 +248,7 @@ const VIEWS = {
       <div class="datebar"><button type="button" class="icon" data-act="day" data-v="-1" aria-label="Previous day">${I('left')}</button><b>${dayName(ciDate)}</b><button type="button" class="icon" data-act="day" data-v="1" aria-label="Next day" ${ciDate >= t ? 'disabled' : ''}>${I('right')}</button></div>
       <section class="card water k-blue"><div class="glass" aria-hidden="true"><div class="fill" id="fill" style="--l:0%"><i></i><i></i></div></div>
         <div class="w-body"><h2>Water</h2><p class="mid"><span id="ml">${litres(d.water || 0)}</span><small>/ ${litres(S.settings.waterGoal)} L</small></p><div class="pair"><button type="button" class="icon" data-act="water" data-v="-250" aria-label="Remove 250 ml">${I('minus')}</button><button type="button" class="btn grow" data-act="water" data-v="250">${I('plus')}250 ml</button></div></div></section>
+      <section class="card water k-gold" id="sun" tabindex="-1">${sunArt(d.sun || 0)}<div class="w-body"><h2>Sunning</h2><p class="mid"><span id="sunv">${d.sun || 0}</span><small>min</small></p><div class="pair"><button type="button" class="icon" data-act="sun" data-v="-5" aria-label="Remove 5 minutes">${I('minus')}</button><button type="button" class="btn grow" data-act="sun" data-v="5">${I('plus')}5 min</button></div></div><p class="hint">The sun is strongest from about 10 am to 4 pm. Go earlier or later, and protect your skin.</p></section>
       <section class="card two"><label>Steps<input id="steps" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="0" value="${d.steps || ''}"></label><label>${C.exerciseMin(S, ciDate) > (d.exercise || 0) ? 'Other exercise (min)' : 'Exercise (min)'}<input id="exercise" type="number" inputmode="numeric" min="0" max="1440" step="1" placeholder="0" value="${d.exercise || ''}"></label>${C.exerciseMin(S, ciDate) > (d.exercise || 0) ? `<p class="hint span">Your workouts that day already add ${C.exerciseMin(S, ciDate) - (d.exercise || 0)} min.</p>` : ''}</section>
       <section class="card"><div class="row"><h2><label for="sleep">Sleep</label></h2><p class="mid s" id="sleepv">${d.sleep ? `${d.sleep}<small>hours</small>` : '<small>Not set</small>'}</p></div><input id="sleep" type="range" min="0" max="14" step="0.5" value="${d.sleep || 0}" style="--p:${(d.sleep || 0) / 14}"></section>
       <section class="card"><h2>Mood</h2><div class="opts faces" role="group" aria-label="Mood">${MOODS.map((m, i) => `<button type="button" data-act="pick" data-k="mood" data-v="${i + 1}" aria-pressed="${d.mood === i + 1}">${face(i + 1)}<span>${m}</span></button>`).join('')}</div>
@@ -441,7 +445,7 @@ function setMeal(t) {
 }
 function quickSheet() {
   const b = (act, ic, t, s, k = 'red') => `<button type="button" class="card tile k-${k}" data-act="${act}"><span class="tile-top">${I(ic)}</span><b>${t}</b><span class="hint">${s}</span></button>`;
-  openSheet(`${head('Log something')}<div class="tiles quick">${b('add', 'scale', 'Weight', `Last: ${W(C.currentKg(S))} ${U()}`, 'gold')}${b('workout', 'gym', 'Workout', `${C.exerciseMin(S, C.today())} min today`)}${b('q-meal', 'meal', 'Meal', `${C.mealCount(day(C.today()))} logged today`)}${b('q-water', 'drop', 'Water, 250 ml', `${litres(day(C.today()).water || 0)} L today`, 'blue')}</div>`);
+  openSheet(`${head('Log something')}<div class="tiles quick">${b('add', 'scale', 'Weight', `Last: ${W(C.currentKg(S))} ${U()}`, 'gold')}${b('workout', 'gym', 'Workout', `${C.exerciseMin(S, C.today())} min today`)}${b('q-meal', 'meal', 'Meal', `${C.mealCount(day(C.today()))} logged today`)}${b('q-water', 'drop', 'Water, 250 ml', `${litres(day(C.today()).water || 0)} L today`, 'blue')}${b('q-sun', 'sun', 'Sunning', `${day(C.today()).sun || 0} min today`, 'gold')}</div>`);
 }
 
 /* ---------- workouts ---------- */
@@ -696,6 +700,8 @@ const FORMS = { woform: saveWorkout, mform: saveMeasure, phform: savePhoto };
 const MORE = {
   quick: quickSheet, workout: () => workoutSheet(), 'ed-workout': b => workoutSheet(b.dataset.v), measure: () => measureSheet(), 'ed-measure': b => measureSheet(b.dataset.v), photo: pickPhoto, 'ph-open': b => photoSheet(+b.dataset.v),
   'q-meal': () => { sheet.close(); const h = new Date().getHours(); openMeal = h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 22 ? 'dinner' : 'snacks'; go('checkin'); setTimeout(() => { const i = $(`[data-meal=${openMeal}]`); openMeal = ''; i?.scrollIntoView({ block: 'center' }); i?.focus(); }, 80); },
+  'q-sun': () => { sheet.close(); MORE['p-check']({ dataset: { v: 'sun' } }); },
+  sun: b => { const was = day(ciDate).sun || 0, n = Math.min(600, Math.max(0, was + +b.dataset.v)); if (n === was || !setDay('sun', n)) return; buzz(10); $('#sunv').textContent = n; $$('.sunny path').forEach((p, i) => p.classList.toggle('on', i < Math.round(n / 5))); },
   'q-water': () => { const t = C.today(), undo = snap(); (S.days[t] ||= {}).water = Math.min(10000, (day(t).water || 0) + 250); const won = C.syncChallenge(S, t); if (!save()) return undo(); sheet.close(); buzz(12); if (tab === 'home' || tab === 'checkin') render(true); toast(won ? 'Water logged. Challenge completed!' : `Water: ${litres(day(t).water)} L today`, 'Undo', undo); },
   ch: b => { const t = C.today(), c = C.challenge(S, t), n = Math.max(0, Math.min(c.goal, c.n + +b.dataset.v)); (S.days[t] ||= {}).ch = n ? { id: c.id, n, ...(c.done && { done: true }) } : undefined; if (!n) delete S.days[t].ch; buzz(10); dayChanged(t); refreshHome(); },
   'p-water': () => { const t = C.today(), ml = Math.min(10000, (day(t).water || 0) + 250); (S.days[t] ||= {}).water = ml; buzz(10); dayChanged(t); refreshHome(); },

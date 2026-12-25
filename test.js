@@ -51,6 +51,11 @@ for (let i = 0; i < 26; i++) {
   assert.equal(a1.length, 3); assert.equal(a1.some(x => x.id === 'weigh'), i >= 2); assert(!a1.some(x => x.id === a1.find(y => y.id === 'ch').kind));
   z.weights.push({ date: day, kg: 79 }); z.days[day] = { water: 3000, sleep: 8, exercise: 30 }; assert.equal(ids(C.plan(z, day)), ids(a1)); assert(C.plan(z, day).filter(x => x.id !== 'ch').every(x => x.done)); z.weights.pop(); delete z.days[day];
 }
+// Sunning
+const sn = C.blank(); sn.profile = { ...s.profile }; sn.days = { '2026-12-22': { sun: 15 }, '2026-12-23': { sun: 20 } };
+assert.equal(C.weekStats(sn, '2026-12-21').sun, 35); assert.equal(C.streak(sn, '2026-12-23').now, 2);
+assert.equal(C.readBackup(C.makeBackup(sn)).state.days['2026-12-22'].sun, 15); sn.days['2026-12-22'].sun = 9999; assert.equal(C.readBackup(C.makeBackup(sn)).state.days['2026-12-22'].sun, undefined);
+
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
 assert.equal(L.SESSIONS.length, 10); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 10);

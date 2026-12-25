@@ -15,11 +15,32 @@ C.putWeight(s, { date: '2026-12-12', kg: 90 }); assert.equal(C.lossProgress(s), 
 C.putWeight(s, { date: '2026-12-12', kg: 70 }); assert.equal(C.lossProgress(s), 1);
 assert.equal(C.inRange(s.weights, 7, '2026-12-12').length, 2);
 s.days['2026-12-12'] = { water: 500 }; s.days['2026-12-11'] = {}; s.days['2026-12-01'] = { mood: 3 };
-assert.equal(C.weekCheckins(s, '2026-12-12'), 1);
+assert.equal(C.weekCheckins(s, '2026-12-12'), 2); // weights on the 11th and 12th count too
 assert(C.backupDue(s, '2026-12-12')); s.lastBackup = '2026-12-10'; assert(!C.backupDue(s, '2026-12-12')); assert(C.backupDue(s, '2026-12-17'));
 const r = C.readBackup(C.makeBackup(s)); assert.equal(r.skipped, 0); assert.deepEqual(r.state.weights.map(w => w.kg), s.weights.map(w => w.kg)); assert.equal(r.state.days['2026-12-12'].water, 500);
 assert(C.readBackup('nope').error); assert(C.readBackup('{}').error); assert(C.readBackup('null').error);
 const bad = JSON.parse(C.makeBackup(s)); bad.data.weights.push({ date: '2026-99-01', kg: 70 }, { date: '2026-12-13', kg: 'x' }, null);
 const b = C.readBackup(JSON.stringify(bad)); assert.equal(b.skipped, 3); assert.equal(b.state.weights.length, 3);
 bad.data.profile.startKg = '80'; assert(C.readBackup(JSON.stringify(bad)).error);
+// Version 1
+const v = C.blank(); v.profile = { ...s.profile, likes: [] }; const T0 = '2026-12-26';
+assert.deepEqual(C.streak(v, T0), { now: 0, best: 0 });
+for (const d of ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-24', '2026-12-25']) v.days[d] = { mood: 3 };
+assert.deepEqual(C.streak(v, T0), { now: 2, best: 3 });
+v.workouts.push({ id: 'a', date: T0, min: 30, type: 'Other', name: '', note: '', ex: [] }); assert.deepEqual(C.streak(v, T0), { now: 3, best: 3 });
+v.days[T0] = { exercise: 10 }; assert.equal(C.exerciseMin(v, T0), 40);
+assert.equal(C.monday('2026-12-26'), '2026-12-21'); assert.equal(C.monday('2026-12-21'), '2026-12-21'); assert.equal(C.monday('2026-12-27'), '2026-12-21');
+const wk = C.weekStats(v, '2026-12-21'); assert.equal(wk.minutes[5], 40); assert.equal(wk.active, 5); assert.equal(wk.from, null);
+const iv = { work: 120, rest: 60, rounds: 2 };
+assert.deepEqual([0, 119, 120, 179, 180, 299].map(x => C.phaseAt(iv, x)).map(p => p.name[0] + p.round), ['W1', 'W1', 'R1', 'R1', 'W2', 'W2']);
+assert(C.phaseAt(iv, 300).done); assert.equal(C.phaseAt(iv, 130).left, 50); assert.equal(C.phaseAt({ work: 10, rest: 0, rounds: 3 }, 10).round, 2);
+for (const likes of [[], ['Taekwondo'], ['Running'], ['Taekwondo', 'Running']]) { v.profile.likes = likes; const ids = new Set(); for (let i = 0; i < 13; i++) ids.add(C.challenge(v, C.addDays('2027-01-01', i)).id); assert.equal(ids.size, 10 + likes.length + (likes.includes('Taekwondo') ? 1 : 0)); }
+v.days[T0].ch = { id: 'squats', n: 50 }; assert(C.syncChallenge(v, T0)); assert(!C.syncChallenge(v, T0)); v.days[T0].ch.n = 40; C.syncChallenge(v, T0); assert(!v.days[T0].ch.done && v.days[T0].ch.n === 40);
+v.days[T0].ch = { id: 'move', n: 40, done: true }; v.workouts = []; C.syncChallenge(v, T0); assert(!v.days[T0].ch);
+v.workouts = [{ id: 'a"b', date: T0, min: 30, type: 'Zumba', name: 'x', ex: [{ name: 'Squat', sets: 3, reps: 10, kg: 40 }, {}] }, { id: 'q', date: 'bad', min: 3 }];
+v.measures = [{ date: T0, waist: 90 }, { date: T0 }]; v.reviews = { '2026-12-21': { well: 'ok' }, '2026-12-22': { well: 'no' } }; v.days[T0].meals = { lunch: { text: 'Rice', kcal: 500 }, junk: { text: 'x' } };
+const q = C.readBackup(C.makeBackup(v, [{ date: T0, data: 'data:image/jpeg;base64,AAAA' }, { date: T0, data: 'data:text/html;base64,AAAA' }]));
+assert.equal(q.skipped, 4); assert.equal(q.state.workouts[0].type, 'Other'); assert.equal(q.state.workouts[0].id, 'w'); assert.equal(q.state.workouts[0].ex.length, 1); assert.equal(q.photos.length, 1); assert.deepEqual(Object.keys(q.state.days[T0].meals), ['lunch']); assert.deepEqual(Object.keys(q.state.reviews), ['2026-12-21']);
+const oldFile = JSON.stringify({ app: 'miq-weight-loss', data: { v: 1, profile: { name: 'T', height: 170, startKg: 80, targetKg: 75, startDate: '2026-12-01', goal: 'lose' }, settings: {}, weights: [], days: {} } });
+assert.equal(C.readBackup(oldFile).photos, undefined); assert.deepEqual(C.readBackup(oldFile).state.workouts, []);
 console.log('All checks passed');

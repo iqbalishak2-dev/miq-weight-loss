@@ -2,7 +2,7 @@
 
 A phone-first app for logging weight and daily habits. No account, no server: records stay in the browser on your device.
 
-**MVP:** setup, dashboard, weight log and trend chart, daily check-in, backup and restore, installable, works offline.
+**Version 1:** weight log and trend chart, daily check-in with meals, workouts, stopwatch, countdown and interval timer, daily challenge and streak, milestones, measurements, before and after photos, weekly review, backup and restore (photos included), installable, works offline.
 
 ## Run it
 

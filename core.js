@@ -92,6 +92,20 @@
     return list.map(([id, mark, label, ok]) => ({ id, mark, label, ok }));
   };
 
+  /* The belt shown on the character. It follows the best streak, so a missed day never takes it away. */
+  const BELTS = [[0, 'White', '#F4F6FB'], [3, 'Yellow', '#F5C93B'], [7, 'Green', '#2F9E58'], [14, 'Blue', '#2F6FDB'], [30, 'Red', '#E02A3F'], [100, 'Black', '#20242F']];
+  const belt = best => { const i = BELTS.findLastIndex(b => best >= b[0]), n = BELTS[i + 1]; return { name: BELTS[i][1], color: BELTS[i][2], next: n ? n[1] : null, at: n ? n[0] : null }; };
+
+  /* Three tasks for the day. The choice depends only on earlier days and the challenge, so it stays put while you tick things off. */
+  const plan = (s, t) => {
+    const ch = challenge(s, t), d = s.days[t] || {}, before = sorted(s.weights).filter(w => w.date < t).at(-1), min = exerciseMin(s, t), out = [];
+    if (!before || dayNum(t) - dayNum(before.date) >= 3) out.push({ id: 'weigh', text: 'Weigh in', n: s.weights.some(w => w.date === t) ? 1 : 0, goal: 1 });
+    out.push({ ...ch, kind: ch.id, id: 'ch' });
+    const more = [{ id: 'water', text: 'Drink water', n: d.water || 0, goal: s.settings.waterGoal }, { id: 'move', text: 'Move for 20 minutes', n: min, goal: 20 }, { id: 'sleep', text: 'Log your sleep', n: d.sleep ? 1 : 0, goal: 1 }];
+    for (const m of more) if (out.length < 3 && m.id !== ch.id) out.push(m);
+    return out.map(x => ({ ...x, done: x.n >= x.goal }));
+  };
+
   const monday = d => addDays(d, -((dayNum(d) + 3) % 7));
   const weekStats = (s, m) => {
     const ds = Array.from({ length: 7 }, (_, i) => addDays(m, i)), a = activeDays(s), end = ds[6];
@@ -175,6 +189,6 @@
   }
   const makeBackup = (s, photos = []) => JSON.stringify({ app: 'miq-weight-loss', exportedAt: new Date().toISOString(), data: s, photos }, null, 1);
 
-  root.Core = { LB, LIMITS, iso, today, dayNum, addDays, isDate, within, toUnit, toKg, fmt, bmi, healthyMinKg, blank, sorted, latest, currentKg, putWeight, lossProgress, dayFilled, weekCheckins, inRange, MEALS, PARTS, TYPES, mealCount, activeDays, streak, exerciseMin, challenge, syncChallenge, challengesDone, milestones, monday, weekStats, phaseAt, backupDue, readBackup, makeBackup };
+  root.Core = { LB, LIMITS, iso, today, dayNum, addDays, isDate, within, toUnit, toKg, fmt, bmi, healthyMinKg, blank, sorted, latest, currentKg, putWeight, lossProgress, dayFilled, weekCheckins, inRange, MEALS, PARTS, TYPES, mealCount, activeDays, streak, exerciseMin, challenge, syncChallenge, challengesDone, milestones, BELTS, belt, plan, monday, weekStats, phaseAt, backupDue, readBackup, makeBackup };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

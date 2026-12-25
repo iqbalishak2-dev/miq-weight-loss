@@ -43,4 +43,12 @@ const q = C.readBackup(C.makeBackup(v, [{ date: T0, data: 'data:image/jpeg;base6
 assert.equal(q.skipped, 4); assert.equal(q.state.workouts[0].type, 'Other'); assert.equal(q.state.workouts[0].id, 'w'); assert.equal(q.state.workouts[0].ex.length, 1); assert.equal(q.photos.length, 1); assert.deepEqual(Object.keys(q.state.days[T0].meals), ['lunch']); assert.deepEqual(Object.keys(q.state.reviews), ['2026-12-21']);
 const oldFile = JSON.stringify({ app: 'miq-weight-loss', data: { v: 1, profile: { name: 'T', height: 170, startKg: 80, targetKg: 75, startDate: '2026-12-01', goal: 'lose' }, settings: {}, weights: [], days: {} } });
 assert.equal(C.readBackup(oldFile).photos, undefined); assert.deepEqual(C.readBackup(oldFile).state.workouts, []);
+// Belt and daily plan
+assert.deepEqual([0, 2, 3, 7, 29, 30, 100, 400].map(n => C.belt(n).name), ['White', 'White', 'Yellow', 'Green', 'Blue', 'Red', 'Black', 'Black']); assert.equal(C.belt(100).next, null);
+const z = C.blank(); z.profile = { ...s.profile, likes: ['Taekwondo', 'Running'] }; z.weights = [{ date: '2027-01-01', kg: 80 }];
+for (let i = 0; i < 26; i++) {
+  const day = C.addDays('2027-01-02', i), a1 = C.plan(z, day), ids = x => x.map(y => y.id + (y.kind || '')).join();
+  assert.equal(a1.length, 3); assert.equal(a1.some(x => x.id === 'weigh'), i >= 2); assert(!a1.some(x => x.id === a1.find(y => y.id === 'ch').kind));
+  z.weights.push({ date: day, kg: 79 }); z.days[day] = { water: 3000, sleep: 8, exercise: 30 }; assert.equal(ids(C.plan(z, day)), ids(a1)); assert(C.plan(z, day).filter(x => x.id !== 'ch').every(x => x.done)); z.weights.pop(); delete z.days[day];
+}
 console.log('All checks passed');

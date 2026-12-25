@@ -111,7 +111,10 @@ const chartCard = () => `<section class="card chart-card"><div class="row"><h2>W
 function drawChart() {
   const box = $('#chart'); if (!box) return;
   const pts = C.inRange(S.weights, range, C.today());
-  if (!pts.length) { box.innerHTML = `<div class="empty"><p>No weight logged in this period.</p><button type="button" class="btn ghost" data-act="add">Log weight</button></div>`; return; }
+  if (pts.length < 2) {
+    const older = S.weights.length > 1, log = '<button type="button" class="btn" data-act="add">Log weight</button>';
+    box.innerHTML = ghost(older ? 'Not enough entries in this period to draw a line.' : S.weights.length ? `First entry saved: ${W(S.weights[0].kg)} ${U()}. Your line starts with the next one.` : 'Log your weight twice and your line starts here.', older ? '<button type="button" class="btn ghost" data-act="range" data-v="0">Show all entries</button>' : log); return;
+  }
   const w = Math.max(260, box.clientWidth), h = 190, L = 40, R = 14, T = 16, B = 26;
   const v = pts.map(p => C.toUnit(p.kg, U())); let lo = Math.min(...v), hi = Math.max(...v);
   const gap = Math.max(.5, (hi - lo) * .18); lo -= gap; hi += gap;
@@ -144,20 +147,49 @@ const litres = ml => (ml / 1000).toFixed(2).replace(/0$/, '');
 const cap = s => s[0].toUpperCase() + s.slice(1), backBtn = to => `<button type="button" class="icon" data-act="tab" data-v="${to}" aria-label="Back">${I('left')}</button>`;
 let openMeal = '';
 const num = n => (+n.toFixed(1)).toLocaleString('en');
-function chCard() {
-  const t = C.today(), c = C.challenge(S, t), k = C.streak(S, t), a = C.activeDays(S), m = C.monday(t);
-  return `<section class="card ch ${c.done ? 'done' : ''}" id="ch"><div class="row"><h2>Today's challenge</h2><span class="streak" aria-label="Streak: ${k.now} ${k.now === 1 ? 'day' : 'days'}">${I('flame')}${k.now} ${k.now === 1 ? 'day' : 'days'}</span></div>
-    <p class="ch-t">${c.text}</p><div class="bar big"><i style="--p:${Math.min(1, c.n / c.goal)}"></i></div>
-    <div class="row"><span class="hint">${c.done ? 'Completed' : `${num(c.n)} / ${num(c.goal)} ${c.unit}`}</span>${c.step ? `<span class="pair">${c.n ? `<button type="button" class="icon" data-act="ch" data-v="${-c.step}" aria-label="Take back ${c.step} ${c.unit}">${I('minus')}</button>` : ''}${c.done ? '' : `<button type="button" class="btn" data-act="ch" data-v="${c.step}">${I('plus')}${c.step} ${c.unit}</button>`}</span>` : c.done ? '' : `<button type="button" class="btn ghost" data-act="${c.id === 'move' ? 'workout' : 'tab'}" data-v="checkin">Log it</button>`}</div>
+const myBelt = () => C.belt(C.streak(S, C.today()).best);
+const HI = { ready: ['Ready when you are.', 'Pick one thing and start.'], rest: ['Well rested.', 'Good sleep counts too.'], kick: ['Strong work today.', 'That one landed!'], proud: ['All done for today!', 'Enjoy the rest of your day.'] };
+function poseNow() {
+  const t = C.today(), pl = C.plan(S, t);
+  return pl.every(x => x.done) ? 'proud' : pl.find(x => x.id === 'ch').done || C.exerciseMin(S, t) >= 20 ? 'kick' : day(t).sleep ? 'rest' : 'ready';
+}
+function sceneView(pose = poseNow(), alt = 0) {
+  const k = C.streak(S, C.today()), b = C.belt(k.best);
+  return `<div class="scene" id="scene"><div class="say"><h2>${HI[pose][alt]}</h2><p class="streak">${I('flame')}${k.now}-day streak</p><p class="belt"><i style="background:${b.color}"></i>${b.name} belt</p><p class="hint">${b.next ? `${b.next} belt at a ${b.at}-day streak` : 'Top belt reached'}</p></div><button type="button" class="hero-btn" data-act="poke" aria-label="Say hello">${Art.scene(pose, b.color)}</button></div>`;
+}
+const PICON = { weigh: 'scale', ch: 'flame', water: 'drop', move: 'move', sleep: 'moon' };
+function planCard() {
+  const t = C.today(), pl = C.plan(S, t), n = pl.filter(x => x.done).length, a = C.activeDays(S), m = C.monday(t);
+  const row = x => {
+    const sub = x.id === 'ch' ? `Challenge${x.goal > 1 || x.step ? ` · ${x.kind === 'water' ? `${litres(x.n)} / ${litres(x.goal)} L` : `${num(Math.min(x.n, x.goal))} / ${num(x.goal)} ${x.unit}`}` : ''}` : x.id === 'water' ? `${litres(x.n)} / ${litres(x.goal)} L` : x.id === 'move' ? `${x.n} / 20 min` : x.id === 'weigh' ? (x.done ? `${W(C.currentKg(S))} ${U()}` : S.weights.length ? `Last: ${nice(C.latest(S).date)}` : 'First entry') : x.done ? `${day(t).sleep} hours` : 'How long did you sleep?';
+    const btn = (act, v, l, ic = 'plus', cls = '') => `<button type="button" class="icon ${cls}" data-act="${act}" data-v="${v}" aria-label="${l}">${I(ic)}</button>`;
+    const water = x.id === 'water' || x.kind === 'water';
+    const act = water ? btn('p-water', 250, 'Add 250 ml of water') : x.step ? (x.n ? btn('ch', -x.step, `Take back ${x.step} ${x.unit}`, 'minus') : '') + (x.done ? '' : btn('ch', x.step, `Add ${x.step} ${x.unit}`)) : x.done ? '' : x.id === 'weigh' ? btn('add', '', 'Log weight') : x.id === 'move' || x.kind === 'move' ? btn('workout', '', 'Log a workout') : btn('p-check', x.id === 'sleep' ? 'sleep' : { steps: 'steps', sleep: 'sleep', note: 'note', meals: 'meals' }[x.kind], 'Open check-in', 'right');
+    const p = Math.min(1, x.n / x.goal);
+    return `<li class="${x.done ? 'done' : ''}" data-task="${x.id}"><span class="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle cx="24" cy="24" r="21" pathLength="100" class="p" style="stroke-dasharray:${(p * 100).toFixed(1)} 200;opacity:${p ? 1 : 0}"/></svg>${I(x.done ? 'tick' : PICON[x.id])}</span><span class="t"><b>${x.text}</b><em>${sub}</em><span class="sr">${x.done ? 'Done' : ''}</span></span>${act}</li>`;
+  };
+  return `<section class="card plan" id="plan"><div class="row"><h2>Today's plan</h2><span class="hint">${n} of ${pl.length} done</span></div><ul>${pl.map(row).join('')}</ul>
     <div class="week" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => { const d = C.addDays(m, i); return `<span class="${a.has(d) ? 'on' : ''} ${d === t ? 'now' : ''}"><i>${a.has(d) ? I('tick') : ''}</i>${l}</span>`; }).join('')}</div></section>`;
 }
+/* Updates the plan and the character in place, so the rest of Home does not replay its animations. */
+function refreshHome() {
+  if (!$('#plan')) return;
+  const was = {}, focus = document.activeElement?.closest?.('[data-task]')?.dataset.task; $$('[data-task]').forEach(l => { was[l.dataset.task] = [$('.p', l).style.strokeDasharray, l.classList.contains('done')]; });
+  const pose = $('.fighter').classList[1]; $('#plan').outerHTML = planCard(); if (pose !== poseNow() || !$('#scene .streak').textContent.startsWith(C.streak(S, C.today()).now + '-')) $('#scene').outerHTML = sceneView();
+  for (const l of $$('[data-task]')) { const o = was[l.dataset.task], p = $('.p', l); if (!o) continue;
+    if (!calm.matches && o[0] !== p.style.strokeDasharray) p.animate([{ strokeDasharray: o[0], opacity: 1 }, { strokeDasharray: p.style.strokeDasharray, opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (!o[1] && l.classList.contains('done')) { l.classList.add('fresh'); burstAt($('.ring', l), 26); } }
+  if (focus) ($(`[data-task=${focus}] button:last-child`) || $('#plan')).focus?.({ preventScroll: true });
+}
+const ghost = (msg, btn) => `<div class="sample"><svg viewBox="0 0 320 170" preserveAspectRatio="none" aria-hidden="true"><path d="M10 28 60 46 110 40 160 74 210 88 260 116 310 132V170H10Z" fill="#FF3B4E" fill-opacity=".07"/><path d="M10 28 60 46 110 40 160 74 210 88 260 116 310 132" fill="none" stroke="#FF3B4E" stroke-opacity=".38" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="tag">Example</span><div><p>${msg}</p>${btn}</div></div>`;
+const blankArt = (art, title, text, btns = '') => `<div class="blank">${art}<h3>${title}</h3><p>${text}</p>${btns}</div>`;
 const VIEWS = {
   training() {
     const m = C.monday(C.today()), wk = C.weekStats(S, m), list = [...S.workouts].sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
     const head = `<header class="top"><div><h1>Training</h1><p>${wk.workouts} ${wk.workouts === 1 ? 'workout' : 'workouts'} this week</p></div>${wtab === 'log' ? `<button type="button" class="btn" data-act="workout">${I('plus')}Workout</button>` : ''}</header><div class="seg full" role="group" aria-label="Training view">${[['log', 'Workouts'], ['timer', 'Timer']].map(([k, l]) => `<button type="button" data-act="wtab" data-v="${k}" aria-pressed="${wtab === k}">${l}</button>`).join('')}</div>`;
     if (wtab === 'timer') return head + timerView();
     return head + `<section class="card"><h2>This week</h2>${bars(wk)}</section>
-      <h2 class="out">History</h2>${list.length ? `<ul class="card list">${list.map(w => `<li><button type="button" data-act="ed-workout" data-v="${w.id}"><span><b>${esc(w.name || w.type)}</b><em>${nice(w.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${w.name ? ` · ${w.type}` : ''}${w.ex.length ? ` · ${w.ex.length} ${w.ex.length === 1 ? 'exercise' : 'exercises'}` : ''}</em></span><span class="num">${w.min}<small>${w.km ? `min · ${num(w.km)} km` : 'min'}</small></span></button></li>`).join('')}</ul>` : `<div class="card empty"><p>Your workouts will appear here.</p><button type="button" class="btn" data-act="workout">Log a workout</button></div>`}`;
+      <h2 class="out">History</h2>${list.length ? `<ul class="card list">${list.map(w => `<li><button type="button" data-act="ed-workout" data-v="${w.id}"><span><b>${esc(w.name || w.type)}</b><em>${nice(w.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${w.name ? ` · ${w.type}` : ''}${w.ex.length ? ` · ${w.ex.length} ${w.ex.length === 1 ? 'exercise' : 'exercises'}` : ''}</em></span><span class="num">${w.min}<small>${w.km ? `min · ${num(w.km)} km` : 'min'}</small></span></button></li>`).join('')}</ul>` : `<div class="card">${blankArt(Art.bag(myBelt().color), 'Your first session starts here', 'Log one you have done, or start the timer and train now.', '<div class="pair"><button type="button" class="btn grow" data-act="workout">Log a workout</button><button type="button" class="btn ghost grow" data-act="wtab" data-v="timer">Open timer</button></div>')}</div>`}`;
   },
   progress() {
     const ms = C.milestones(S, C.today()), got = ms.filter(m => m.ok).length, M = S.measures, first = M[0], last = M.at(-1);
@@ -168,34 +200,29 @@ const VIEWS = {
       ${link('review', 'cal', 'Weekly review', 'Your week in numbers, and what comes next')}
       <section class="card"><div class="row"><h2>Milestones</h2><span class="hint">${got} of ${ms.length}</span></div><ul class="coins">${ms.map(m => `<li class="${m.ok ? 'on' : ''}"><span class="coin ${m.ok ? 'on' : ''}">${m.mark}</span>${m.label}<span class="sr">${m.ok ? ', earned' : ', not yet'}</span></li>`).join('')}</ul></section>
       <section class="card"><div class="row"><h2>Before and after</h2><button type="button" class="btn ghost" data-act="photo">${I('cam')}Add photo</button></div>${photoView()}</section>
-      <section class="card"><div class="row"><h2>Measurements</h2><button type="button" class="btn ghost" data-act="measure">${I('plus')}Add</button></div>${M.length ? `<dl class="parts">${C.PARTS.filter(latest).map(k => { const df = latest(k) - start(k); return `<div><dt>${cap(k)}</dt><dd>${num(latest(k))}<small>cm</small></dd><span class="hint">${Math.abs(df) < .05 ? (M.filter(x => x[k]).length > 1 ? 'no change' : 'first entry') : `${df > 0 ? '▲' : '▼'} ${num(Math.abs(df))} since ${nice(M.find(x => x[k]).date)}`}</span></div>`; }).join('')}</dl><div class="chips">${[...M].reverse().map(x => `<button type="button" data-act="ed-measure" data-v="${x.date}">${nice(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</button>`).join('')}</div>` : '<p class="hint pad">Weight can stay the same while your shape changes. A tape measure once a month is enough.</p>'}</section>`;
+      <section class="card"><div class="row"><h2>Measurements</h2><button type="button" class="btn ghost" data-act="measure">${I('plus')}Add</button></div>${M.length ? `<dl class="parts">${C.PARTS.filter(latest).map(k => { const df = latest(k) - start(k); return `<div><dt>${cap(k)}</dt><dd>${num(latest(k))}<small>cm</small></dd><span class="hint">${Math.abs(df) < .05 ? (M.filter(x => x[k]).length > 1 ? 'no change' : 'first entry') : `${df > 0 ? '▲' : '▼'} ${num(Math.abs(df))} since ${nice(M.find(x => x[k]).date)}`}</span></div>`; }).join('')}</dl><div class="chips">${[...M].reverse().map(x => `<button type="button" data-act="ed-measure" data-v="${x.date}">${nice(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</button>`).join('')}</div>` : blankArt(Art.tape(myBelt().color), 'The scale is not the whole story', 'Weight can stay the same while your shape changes. Once a month is enough.')}</section>`;
   },
   review() {
     const w = C.weekStats(S, week), r = S.reviews[week] || {}, now = C.monday(C.today()), ch = w.to !== null ? w.to - w.from : null;
     const box = (a, b, c = '') => `<div><dt>${a}</dt><dd>${b}<small>${c}</small></dd></div>`;
     return `<header class="top">${backBtn('progress')}<div class="grow"><h1>Weekly review</h1><p>Look back, then pick one next step</p></div></header>
       <div class="datebar"><button type="button" class="icon" data-act="week" data-v="-7" aria-label="Previous week">${I('left')}</button><b>${week === now ? 'This week' : `${nice(week)} – ${nice(C.addDays(week, 6))}`}</b><button type="button" class="icon" data-act="week" data-v="7" aria-label="Next week" ${week >= now ? 'disabled' : ''}>${I('right')}</button></div>
-      <section class="card"><dl class="stats six">${box('Weight', w.to === null ? '–' : W(w.to), w.to === null ? '' : U())}${box('Change', ch === null ? '–' : (ch > .049 ? '+' : '') + W(ch), ch === null ? '' : U())}${box('Days logged', w.active, '/ 7')}${box('Workouts', w.workouts)}${box('Avg water', w.water ? litres(w.water) : '–', w.water ? 'L' : '')}${box('Avg sleep', w.sleep ? num(w.sleep) : '–', w.sleep ? 'h' : '')}</dl></section>
-      <section class="card"><h2>Exercise</h2>${bars(w)}</section>
+      ${w.active ? '' : `<section class="card">${blankArt(Art.rest(myBelt().color), week === now ? 'A fresh week' : 'A quiet week', week === now ? 'Log anything today and your week starts to fill in.' : 'Nothing was logged. That happens.')}</section>`}
+      <section class="card" ${w.active ? '' : 'hidden'}><dl class="stats six">${box('Weight', w.to === null ? '–' : W(w.to), w.to === null ? '' : U())}${box('Change', ch === null ? '–' : (ch > .049 ? '+' : '') + W(ch), ch === null ? '' : U())}${box('Days logged', w.active, '/ 7')}${box('Workouts', w.workouts)}${box('Avg water', w.water ? litres(w.water) : '–', w.water ? 'L' : '')}${box('Avg sleep', w.sleep ? num(w.sleep) : '–', w.sleep ? 'h' : '')}</dl></section>
+      <section class="card" ${w.active ? '' : 'hidden'}><h2>Exercise</h2>${bars(w)}</section>
       <section class="card form">${[['well', 'What went well?', 'One win from this week'], ['improve', 'What would you do differently?', 'One thing to adjust'], ['next', 'Your goal for next week', 'Small and specific']].map(([k, l, p]) => `<label>${l}<textarea data-rev="${k}" rows="2" maxlength="1000" placeholder="${p}">${esc(r[k])}</textarea></label>`).join('')}<p class="hint">Saves as you type.</p></section>`;
   },
   home() {
-    const p = S.profile, t = C.today(), d = day(t), kg = C.currentKg(S), lose = p.goal === 'lose';
+    const p = S.profile, t = C.today(), kg = C.currentKg(S), lose = p.goal === 'lose';
     const wk = C.weekCheckins(S, t), frac = lose ? C.lossProgress(S) : wk / 7, left = lose ? Math.max(0, kg - p.targetKg) : 0;
     const change = kg - p.startKg;
-    const hero = `<p class="lbl">Current weight</p><p class="huge"><span id="kg">${W(shownKg ?? p.startKg)}</span><small>${U()}</small></p><p class="sub">${lose ? (left ? `${Math.round(frac * 100)}% of the way` : 'Target reached') : `${wk} of the last 7 days logged`}</p>`;
+    const hero = `<p class="huge"><span id="kg">${W(shownKg ?? p.startKg)}</span></p><p class="lbl">${U()}</p>`;
     const stats = lose ? [['Start', W(p.startKg)], ['Target', W(p.targetKg)], ['To go', W(left)]] : [['Start', W(p.startKg)], ['Change', (change > .049 ? '+' : '') + W(change)], ['Goal', p.goal === 'maintain' ? 'Maintain' : 'Fitness']];
-    const tile = (ic, name, val, unit, pct) => `<button type="button" class="card tile" data-act="tab" data-v="checkin" aria-label="${name}: ${val}${unit ? ' ' + unit : ''}"><span class="tile-top">${I(ic)}<span>${name}</span></span><span class="tile-val">${val}<small>${unit}</small></span><span class="bar"><i style="--p:${Math.min(1, pct || 0)}"></i></span></button>`;
     return `<header class="top"><div><h1>${greeting()}${p.name ? `, ${esc(p.name)}` : ''}</h1><p>${nice(t, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button type="button" class="icon" data-act="tab" data-v="profile" aria-label="Profile and settings">${I('user')}</button></header>
-      <section class="card hero">${dial(frac, hero)}<dl class="stats">${stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>
+      <section class="card hero">${sceneView()}<div class="weigh">${dial(frac, hero)}<div><p class="sub">${lose ? (left ? (S.weights.length < 2 ? 'Day one' : `${Math.round(frac * 100)}% of the way`) : 'Target reached') : `${wk} of the last 7 days logged`}</p><dl>${stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div></div></section>
+      ${planCard()}
       ${C.backupDue(S, t) ? `<section class="card note">${I('save')}<p>${S.lastBackup ? 'It has been a week since your last backup.' : 'Your records exist only on this phone.'}</p><button type="button" class="btn ghost" data-act="backup">Back up</button></section>` : ''}
-      ${chCard()}
-      ${chartCard()}
-      <h2 class="out">Today</h2><div class="tiles">
-      ${tile('drop', 'Water', litres(d.water || 0), `/ ${litres(S.settings.waterGoal)} L`, waterPct(t) / 100)}
-      ${tile('steps', 'Steps', (d.steps || 0).toLocaleString('en'), `/ ${S.settings.stepGoal.toLocaleString('en')}`, (d.steps || 0) / S.settings.stepGoal)}
-      ${tile('moon', 'Sleep', d.sleep || '–', d.sleep ? 'h' : '', (d.sleep || 0) / 8)}
-      ${tile('move', 'Exercise', C.exerciseMin(S, t), 'min', C.exerciseMin(S, t) / 30)}</div>`;
+      ${chartCard()}`;
   },
   weight() {
     const p = S.profile, kg = C.currentKg(S), list = C.sorted(S.weights).reverse(), b = C.bmi(kg, p.height), ch = kg - p.startKg;
@@ -355,7 +382,7 @@ function saveWeight(f) {
 function dayChanged(date) {
   const won = C.syncChallenge(S, date);
   if (S.days[date] && !Object.keys(S.days[date]).length) delete S.days[date];
-  const ok = save(); if (ok && won && date === C.today()) { toast('Challenge completed'); if (tab === 'home') setTimeout(() => $('#ch') && burstAt($('#ch'), 44), 60); }
+  const ok = save(); if (ok && won && date === C.today()) toast('Challenge completed');
   return ok;
 }
 function setDay(k, v) {
@@ -412,7 +439,8 @@ function quickSheet() {
 
 /* ---------- workouts ---------- */
 const DIST = ['Running', 'Walking', 'Swimming', 'Cycling'];
-const bars = w => { const mx = Math.max(30, ...w.minutes), sum = w.minutes.reduce((a, b) => a + b, 0); return `<p class="mid s">${sum}<small>min of exercise</small></p><div class="bars" role="img" aria-label="Minutes by day: ${w.minutes.map((n, i) => `${nice(w.days[i], { weekday: 'long' })} ${n}`).join(', ')}">${w.minutes.map((n, i) => `<div class="${w.days[i] === C.today() ? 'now' : ''}"><span>${n || ''}</span><i style="--h:${n / mx};animation-delay:${i * 45}ms"></i>${nice(w.days[i], { weekday: 'short' })[0]}</div>`).join('')}</div>`; };
+const GHOST = [.45, .7, .3, .85, .5, 1, .25];
+const bars = w => { const none = !w.minutes.some(Boolean), mx = Math.max(30, ...w.minutes), sum = w.minutes.reduce((a, b) => a + b, 0); return `${none ? '<p class="hint">Your training days fill these bars.</p>' : `<p class="mid s">${sum}<small>min of exercise</small></p>`}<div class="bars ${none ? 'none' : ''}" role="img" aria-label="Minutes by day: ${w.minutes.map((n, i) => `${nice(w.days[i], { weekday: 'long' })} ${n}`).join(', ')}">${w.minutes.map((n, i) => `<div class="${w.days[i] === C.today() ? 'now' : ''}"><span>${n || ''}</span><i style="--h:${none ? GHOST[i] : n / mx};animation-delay:${i * 45}ms"></i>${nice(w.days[i], { weekday: 'short' })[0]}</div>`).join('')}</div>`; };
 const exRow = (e = {}) => `<div class="ex"><input data-e="name" maxlength="60" placeholder="Exercise" aria-label="Exercise name" value="${esc(e.name)}"><button type="button" class="icon" data-act="ex-del" aria-label="Remove exercise">${I('x')}</button><label>Sets<input data-e="sets" type="number" inputmode="numeric" value="${e.sets || ''}"></label><label>Reps<input data-e="reps" type="number" inputmode="numeric" value="${e.reps || ''}"></label><label>${cap(U())}<input data-e="kg" type="number" inputmode="decimal" step="any" data-kg="${e.kg || ''}" value="${val(e.kg, U())}"></label></div>`;
 function workoutSheet(id, preset) {
   const old = id && S.workouts.find(w => w.id === id), likes = S.profile.likes || [], types = [...C.TYPES].sort((a, b) => likes.includes(b) - likes.includes(a));
@@ -533,7 +561,7 @@ async function setPhotos(list) { const rows = await Promise.all(list.map(bytes))
 const toData = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 const toBlob = d => new Blob([Uint8Array.from(atob(d.split(',')[1]), c => c.charCodeAt(0))], { type: 'image/jpeg' });
 function photoView() {
-  if (!PH.length) return `<p class="hint pad">Add a starting photo today. Your next one appears beside it, with a slider to compare. Photos stay on this device.</p>`;
+  if (!PH.length) return blankArt(Art.photos(myBelt().color), 'Start with one photo', 'Your next one appears beside it, with a slider to compare. Photos stay on this device.');
   const a = PH[0], b = PH.at(-1), lab = p => nice(p.date, { day: 'numeric', month: 'short', year: 'numeric' });
   return `${PH.length > 1 ? `<div class="cmp" style="--x:50%"><img src="${a.url}" alt="Before, ${lab(a)}"><img src="${b.url}" alt="After, ${lab(b)}"><span>${lab(a)}</span><span>${lab(b)}</span><i>${I('left')}${I('right')}</i><input id="cmp" type="range" min="0" max="100" value="50" aria-label="Compare before and after"></div>` : '<p class="hint pad">Add one more photo to compare.</p>'}<div class="shots">${[...PH].reverse().map(p => `<button type="button" data-act="ph-open" data-v="${p.id}" aria-label="Photo from ${lab(p)}"><img src="${p.url}" alt="" loading="lazy">${nice(p.date)}</button>`).join('')}</div>`;
 }
@@ -566,8 +594,11 @@ const FORMS = { woform: saveWorkout, mform: saveMeasure, phform: savePhoto };
 const MORE = {
   quick: quickSheet, workout: () => workoutSheet(), 'ed-workout': b => workoutSheet(b.dataset.v), measure: () => measureSheet(), 'ed-measure': b => measureSheet(b.dataset.v), photo: pickPhoto, 'ph-open': b => photoSheet(+b.dataset.v),
   'q-meal': () => { sheet.close(); const h = new Date().getHours(); openMeal = h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 22 ? 'dinner' : 'snacks'; go('checkin'); setTimeout(() => { const i = $(`[data-meal=${openMeal}]`); openMeal = ''; i?.scrollIntoView({ block: 'center' }); i?.focus(); }, 80); },
-  'q-water': () => { const t = C.today(), undo = snap(); (S.days[t] ||= {}).water = Math.min(10000, (day(t).water || 0) + 250); const won = C.syncChallenge(S, t); if (!save()) return undo(); sheet.close(); buzz(12); if (tab === 'home' || tab === 'checkin') render(true); toast(won ? 'Water logged. Challenge completed!' : `Water: ${litres(day(t).water)} L today`, 'Undo', undo); if (won && $('#ch')) burstAt($('#ch'), 44); },
-  ch: b => { const t = C.today(), c = C.challenge(S, t), n = Math.max(0, Math.min(c.goal, c.n + +b.dataset.v)); (S.days[t] ||= {}).ch = n ? { id: c.id, n, ...(c.done && { done: true }) } : undefined; if (!n) delete S.days[t].ch; buzz(10); dayChanged(t); const old = $('#ch .bar i').style.getPropertyValue('--p'); $('#ch').outerHTML = chCard(); const i = $('#ch .bar i'), to = i.style.getPropertyValue('--p'); i.style.animation = 'none'; if (!calm.matches) i.animate([{ transform: `scaleX(${old})` }, { transform: `scaleX(${to})` }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' }); ($('#ch [data-act=ch]:last-child') || $('#ch')).focus?.({ preventScroll: true }); },
+  'q-water': () => { const t = C.today(), undo = snap(); (S.days[t] ||= {}).water = Math.min(10000, (day(t).water || 0) + 250); const won = C.syncChallenge(S, t); if (!save()) return undo(); sheet.close(); buzz(12); if (tab === 'home' || tab === 'checkin') render(true); toast(won ? 'Water logged. Challenge completed!' : `Water: ${litres(day(t).water)} L today`, 'Undo', undo); },
+  ch: b => { const t = C.today(), c = C.challenge(S, t), n = Math.max(0, Math.min(c.goal, c.n + +b.dataset.v)); (S.days[t] ||= {}).ch = n ? { id: c.id, n, ...(c.done && { done: true }) } : undefined; if (!n) delete S.days[t].ch; buzz(10); dayChanged(t); refreshHome(); },
+  'p-water': () => { const t = C.today(), ml = Math.min(10000, (day(t).water || 0) + 250); (S.days[t] ||= {}).water = ml; buzz(10); dayChanged(t); refreshHome(); },
+  'p-check': b => { const id = b.dataset.v; go('checkin'); setTimeout(() => { const el = id === 'meals' ? $('.meals') : $('#' + id); el?.scrollIntoView({ block: 'center' }); if (id !== 'meals') el?.focus({ preventScroll: true }); }, 80); },
+  poke: () => { const was = poseNow(); buzz(12); clearTimeout(MORE.pokeT); $('#scene').outerHTML = sceneView(was === 'kick' ? 'proud' : 'kick', 0); $('#scene h2').textContent = HI[was][1]; $('.hero-btn').focus({ preventScroll: true }); MORE.pokeT = setTimeout(() => { if ($('#scene')) { const f = document.activeElement === $('.hero-btn'); $('#scene').outerHTML = sceneView(); if (f) $('.hero-btn').focus({ preventScroll: true }); } }, 2200); },
   like: b => { const o = S.profile || draft, l = o.likes ||= [], v = b.dataset.v, on = !l.includes(v); o.likes = on ? [...l, v] : l.filter(x => x !== v); b.setAttribute('aria-pressed', on); buzz(8); if (S.profile) save(); },
   level: b => { draft.level = +b.dataset.v; $$('[data-act=level]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz(8); }, 'ob-next3': () => { step = 4; onboard(); },
   week: b => { const n = C.addDays(week, +b.dataset.v); if (n <= C.monday(C.today())) { week = n; render(true); } }, wtab: b => { wtab = b.dataset.v; render(); },
@@ -585,7 +616,7 @@ const MORE = {
 /* ---------- events ---------- */
 const ACT = {
   tab: b => go(b.dataset.v), add: () => weightSheet(), edit: b => weightSheet(b.dataset.v), close: () => sheet.close(), backup, restore,
-  range: b => { range = +b.dataset.v; $$('[data-act=range]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawChart(); },
+  range: b => { range = +b.dataset.v; $$('.chart-card .seg [data-act=range]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.v === range)); drawChart(); },
   nudge: b => { const i = $('[name=kg]', sheet), v = parseFloat(i.value) || C.toUnit(C.currentKg(S), U()); i.value = (v + +b.dataset.v).toFixed(1); sheet.place(); buzz(5); },
   del: () => { const d = $('#wform').dataset.old, before = structuredClone(S.weights); S.weights = S.weights.filter(w => w.date !== d); save(); sheet.close(); render(true); toast('Entry deleted', 'Undo', () => { S.weights = before; save(); render(true); }); },
   day: b => { const n = C.addDays(ciDate, +b.dataset.v); if (n <= C.today()) { ciDate = n; render(true); } },

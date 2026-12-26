@@ -78,7 +78,7 @@ assert.deepEqual(mb.photos.map(p => p.meal), ['lunch', undefined]); assert.deepE
 
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
-assert.equal(L.SESSIONS.length, 10); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 10);
+assert.equal(L.SESSIONS.length, 11); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 11);
 for (const s of L.SESSIONS) assert(L.COLOR[s.type]);
 for (const id of Object.keys(L.EX)) assert(moves.includes(id), 'no drawing for ' + id);
 for (const s of L.SESSIONS) {
@@ -87,6 +87,7 @@ for (const s of L.SESSIONS) {
   for (const id of new Set(tl.filter(x => x.side).map(x => x.id))) { const w = tl.filter(x => x.id === id && x.kind === 'work'); assert.equal(w.filter(x => x.mirror).length * 2, w.length); }
   assert(L.minutes(s) >= 4 && L.minutes(s) <= 15); if (s.tul) assert(tl.some(x => x.name === 'Do-San'));
 }
+const kb = L.timeline(L.SESSIONS.find(s => s.id === 'kettlebell'), 1); assert(kb.some(x => x.id === 'kbcarry' && x.side === 'Left hand') && kb.some(x => x.id === 'kbcarry' && x.side === 'Right hand')); assert(L.timeline(L.SESSIONS[0], 1).some(x => x.side === 'Left leg'));
 assert.deepEqual(L.TUL.map(x => x[1]), [19, 21, 24, 28, 38, 32, 37, 29, 30]);
 for (let i = 0; i < 40; i++) assert(L.pick(i, ['Taekwondo']) && L.pick(i));
 console.log('All checks passed');

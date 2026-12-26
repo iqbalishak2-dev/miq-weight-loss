@@ -566,7 +566,7 @@ function sessionSheet(id) {
   paintSession(); sheet.scrollTop = 0;
 }
 function paintSession() {
-  const { s, rounds, tul } = LS, name = x => x[0] === 'tul' ? tul : Lib.EX[x[0]][0], li = x => `<li><button type="button" data-act="lib-see" data-v="${x[0]}">${thumb(x[0])}<span><b>${name(x)}</b><em>${x[2] || (Lib.EX[x[0]][2] ? `${x[1]} sec each leg` : `${x[1]} sec`)}</em></span></button></li>`;
+  const { s, rounds, tul } = LS, name = x => x[0] === 'tul' ? tul : Lib.EX[x[0]][0], li = x => `<li><button type="button" data-act="lib-see" data-v="${x[0]}">${thumb(x[0])}<span><b>${name(x)}</b><em>${x[2] || (Lib.EX[x[0]][2] ? `${x[1]} sec each ${Lib.EX[x[0]][2] === 'hand' ? 'hand' : 'leg'}` : `${x[1]} sec`)}</em></span></button></li>`;
   $('#l-r').textContent = rounds; $('[data-act=lib-start]', sheet).textContent = `Start · ${Lib.minutes(s, rounds)} min`;
   $('.steps', sheet).innerHTML = `<li class="part">Warm up</li>${s.warm.map(li).join('')}<li class="part">Main${rounds > 1 ? `, ${rounds} rounds` : ''}</li>${s.main.map(li).join('')}<li class="part">Cool down</li>${s.cool.map(li).join('')}`;
   if (!LS.see) seeMove(s.art);

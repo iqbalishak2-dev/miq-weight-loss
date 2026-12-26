@@ -22,6 +22,11 @@ const squat = pose({ head: [100, 82], s: [[82, 120], [118, 120]], h: [[88, 160],
 const push = pose({ head: [44, 108], s: [[68, 124], [72, 138]], h: [[112, 140], [112, 154]], al: [[72, 134], [70, 160], [66, 186]], ar: [[72, 134], [76, 160], [74, 186]], ll: [[116, 148], [146, 166], [174, 184]], lr: [[116, 148], [144, 170], [170, 188]], fl: [2, 4, 80], fr: [2, 2, 80], look: -5, t: -14, back: ['ar', 'll'] });
 const lie = pose({ head: [38, 168], s: [[62, 172], [66, 186]], h: [[106, 174], [106, 188]], al: [[66, 176], [56, 150], [32, 146]], ar: [[66, 180], [62, 152], [40, 144]], ll: [[108, 180], [138, 150], [156, 188]], lr: [[108, 182], [144, 154], [164, 190]], fl: [6, 2, 0], fr: [6, 2, 0], look: 0, t: -62, back: ['al', 'ar', 'll'] });
 const sit = pose({ head: [70, 92], s: [[62, 126], [80, 128]], h: [[62, 170], [80, 172]], ll: [[72, 178], [108, 182], [146, 186]], lr: [[72, 180], [112, 184], [150, 188]], al: [[66, 130], [80, 150], [104, 160]], ar: [[78, 130], [94, 150], [112, 162]], fl: [4, -6, 82], fr: [5, -6, 82], look: 7, back: ['ll', 'al'] });
+/* Kettlebell moves. kb = [x, y, angle] of the handle; kbBack draws it behind the body. */
+const legL = { ll: [[91, 134], [80, 122], [83, 154]], fl: [-2, 3, 10] }, legR = { lr: [[109, 134], [120, 122], [117, 154]], fr: [2, 3, -10] }, stepL = { ll: [[92, 136], [84, 160], [86, 180]], fl: [-2, 3, 8] }, stepR = { lr: [[108, 136], [116, 160], [114, 180]], fr: [2, 3, -8] };
+const suit = pose({ al: [[80, 92], [66, 114], [58, 134]], ar: [[120, 92], [137, 114], [146, 136]], kb: [146, 138, 0] }, stand);
+const over = pose({ al: [[80, 92], [64, 112], [52, 130]], ar: [[119, 92], [135, 64], [136, 32]], kb: [136, 30, -62] }, stand);
+const high = pose({ al: [[78, 96], [112, 104], [138, 78]], ar: [[108, 94], [128, 104], [146, 78]], ll: [[88, 138], [86, 164], [84, 190]], lr: [[102, 138], [104, 164], [104, 190]], kb: [143, 76, 180], back: ['ll', 'al'] }, guard);
 const V = 60;
 /* frames: [pose, ms to reach it, ms to hold]. */
 const MOVES = {
@@ -47,11 +52,18 @@ const MOVES = {
   butterfly: [[pose({ al: [[80, 122], [70, 150], [94, 182]], ar: [[120, 122], [130, 150], [106, 182]], ll: [[92, 168], [52, 170], [96, 188]], lr: [[108, 168], [148, 170], [104, 188]], closed: true }, POSES.rest), 1000, 300], [pose({ head: [100, 90], s: [[81, 127], [119, 127]], al: [[80, 129], [68, 154], [94, 182]], ar: [[120, 129], [132, 154], [106, 182]], ll: [[92, 170], [54, 182], [96, 188]], lr: [[108, 170], [146, 182], [104, 188]], closed: true }, POSES.rest), 1200, 1200]],
   circles: [[pose({ al: [[81, 92], [64, 66], [70, 36]], ar: [[119, 92], [136, 66], [130, 36]] }, stand), 420, 0], [pose({ al: [[81, 92], [54, 90], [28, 86]], ar: [[119, 92], [146, 90], [172, 86]] }, stand), 420, 0], [pose({}, stand), 420, 0], [pose({ al: [[81, 92], [76, 118], [94, 134]], ar: [[119, 92], [124, 118], [106, 134]] }, stand), 420, 0]],
   breathe: [[POSES.rest, 2600, 500], [pose({ head: [100, 79], s: [[80, 116], [120, 116]], al: [[79, 119], [60, 145], [60, 168]], ar: [[121, 119], [140, 145], [140, 168]] }, POSES.rest), 2600, 700]],
+  kbdead: [[suit, 900, 300], [pose({ head: [102, 84], s: [[84, 122], [120, 122]], h: [[86, 160], [110, 160]], ll: [[88, 162], [62, 166], [72, 190]], lr: [[108, 162], [132, 166], [124, 190]], al: [[84, 124], [66, 142], [56, 160]], ar: [[120, 124], [144, 142], [157, 162]], kb: [157, 164, 0] }, suit), 900, 250]],
+  kbmarch: [[suit, 380, 80], [pose(legL, suit), 420, 320], [suit, 380, 80], [pose(legR, suit), 420, 320]],
+  kbaround: [[pose({ al: [[80, 92], [70, 116], [94, 132]], ar: [[120, 92], [130, 116], [106, 132]], kb: [100, 134, 0] }, stand), 380, 60], [pose({ kb: [152, 132, -8], ar: [[120, 92], [140, 110], [152, 130]] }, stand), 380, 0], [pose({ al: [[80, 92], [66, 116], [92, 134]], ar: [[120, 92], [134, 116], [108, 134]], kb: [100, 134, 0], back: ['al', 'ar'], kbBack: true }, stand), 380, 60], [pose({ kb: [48, 132, 8], al: [[80, 92], [60, 110], [48, 130]] }, stand), 380, 0]],
+  kbdrag: [[pose({ kb: [116, 158, 0], kbBack: true }, push), 500, 150], [pose({ al: [[72, 134], [92, 150], [114, 158]], kb: [116, 158, 0], kbBack: true }, push), 420, 120], [pose({ al: [[72, 134], [84, 154], [94, 164]], kb: [94, 166, 0] }, push), 700, 200], [pose({ kb: [94, 166, 0] }, push), 380, 250], [pose({ ar: [[72, 134], [88, 150], [94, 162]], kb: [94, 166, 0], back: ['ll'] }, push), 420, 120], [pose({ ar: [[72, 134], [94, 148], [114, 156]], kb: [116, 158, 0], kbBack: true }, push), 700, 200]],
+  kbhigh: [[high, 380, 80], [pose({ lr: [[104, 134], [136, 126], [126, 156]], fr: [5, 2, 20] }, high), 420, 320], [high, 380, 80], [pose({ ll: [[90, 134], [124, 126], [114, 156]], fl: [5, 2, 20] }, high), 420, 320]],
+  kbcarry: [[pose(stepL, over), 420, 60], [shift(pose({ kb: [136, 28, -62] }, over), 0, -2), 240, 0], [pose(stepR, over), 420, 60], [shift(pose({ kb: [136, 28, -62] }, over), 0, -2), 240, 0]],
   tul: [[pose({ al: [[80, 92], [64, 114], [92, 124]], ar: [[120, 92], [136, 114], [108, 124]] }), 600, 700], [pose({ head: [96, 60], s: [[79, 98], [113, 98]], h: [[86, 140], [108, 140]], al: [[79, 100], [62, 118], [80, 136]], ar: [[113, 100], [126, 112], [86, 96]], ll: [[90, 142], [70, 166], [48, 190]], lr: [[104, 142], [138, 154], [142, 190]] }, guard), 480, 60], [pose({ head: [96, 60], s: [[79, 98], [113, 98]], h: [[86, 140], [108, 140]], al: [[79, 100], [62, 118], [80, 136]], ar: [[113, 100], [134, 120], [152, 142]], ll: [[90, 142], [70, 166], [48, 190]], lr: [[104, 142], [138, 154], [142, 190]] }, guard), 200, 600], [pose({ head: [96, 60], s: [[79, 98], [113, 98]], h: [[86, 140], [108, 140]], al: [[79, 100], [112, 106], [150, 102]], ar: [[113, 100], [122, 122], [104, 136]], ll: [[90, 142], [70, 166], [48, 190]], lr: [[104, 142], [138, 154], [142, 190]], open: true }, guard), 200, 700]]
 };
 const at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], xy = p => p.map(n => n.toFixed(1)).join(' ');
 const mix = (a, b, t) => Array.isArray(a) ? a.map((x, i) => mix(x, b[i], t)) : typeof a === 'number' ? a + (b - a) * t : t < .5 ? a : b;
-const blend = (a, b, t) => { const o = {}; for (const k of ['head', 's', 'h', 'al', 'ar', 'll', 'lr', 'fl', 'fr', 'look', 't']) o[k] = mix(a[k], b[k], t); const n = t < .5 ? a : b; return { ...o, open: n.open, closed: n.closed, back: n.back, fist: n.fist }; };
+const blend = (a, b, t) => { const o = {}; for (const k of ['head', 's', 'h', 'al', 'ar', 'll', 'lr', 'fl', 'fr', 'look', 't']) o[k] = mix(a[k], b[k], t); const n = t < .5 ? a : b; return { ...o, open: n.open, closed: n.closed, back: n.back, fist: n.fist, kb: a.kb && b.kb && mix(a.kb, b.kb, t), kbBack: n.kbBack }; };
+const bell = ([x, y, r]) => `<g class="kb" transform="translate(${xy([x, y])}) rotate(${r.toFixed(1)})"><path d="M-8 14L-9 2Q-8 -3 0 -3T9 2L8 14" stroke="#8D98AD" stroke-width="5"/><circle cy="21" r="13.500" fill="#232B3B" stroke="#8D98AD" stroke-width="2"/><path d="M-8 17a9 9 0 0 1 5 -5" stroke="#fff" stroke-opacity=".45" stroke-width="2.500"/></g>`;
 function limb(p, key, cls) {
   const [a, b, c] = p[key], arm = key[0] === 'a', w = arm ? 16 : 20, d = `M${xy(a)}L${xy(b)}L${xy(at(b, c, .8))}`, f = key === 'll' ? p.fl : p.fr;
   const tip = arm ? `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${p.fist === key ? 12 : 8.5}" fill="${SKIN}" stroke="#B97B50" stroke-width="1.5"/>` : `<ellipse rx="13" ry="7" fill="${SKIN}" transform="translate(${xy([c[0] + f[0], c[1] + f[1]])}) rotate(${f[2].toFixed(1)})"/>`;
@@ -64,7 +76,8 @@ function figure(p, belt = '#F4F6FB', name = '') {
   const body = `M${xy(s1)}L${xy(s2)}L${xy(h2)}L${xy(h1)}Z`, cls = key => name === 'kick' && key === 'lr' ? 'kick' : key;
   const eye = dx => p.closed ? `<path d="M${dx - 4 + f} 4q4 4 8 0" stroke="${HAIR}" stroke-width="2.4"/>` : `<ellipse class="eye" cx="${dx + f}" cy="4" rx="2.7" ry="3.5" fill="${HAIR}"/>`;
   const L = key => limb(p, key, cls(key));
-  return `${back.map(L).join('')}${['ll', 'lr'].filter(q => !back.includes(q)).map(L).join('')}
+  const kb = p.kb ? bell(p.kb) : '';
+  return `${p.kbBack ? kb : ''}${back.map(L).join('')}${['ll', 'lr'].filter(q => !back.includes(q)).map(L).join('')}
     <path d="M${xy(at(mid, p.head, .1))}L${xy(at(mid, p.head, .5))}" stroke="#C58A5D" stroke-width="14"/>
     <path d="${body}" stroke="${SHADE}" stroke-width="20"/><path d="${body}" fill="${CLOTH}" stroke="${CLOTH}" stroke-width="16"/>
     <path d="M${xy(l1)}L${xy(neck)}L${xy(l2)}Z" fill="${SKIN}" stroke="${HAIR}" stroke-width="3"/><path d="M${xy(neck)}L${xy(k)}" stroke="${SHADE}" stroke-width="2.5"/>
@@ -74,13 +87,13 @@ function figure(p, belt = '#F4F6FB', name = '') {
     <g class="head" transform="translate(${xy([x, y])}) rotate(${p.t.toFixed(1)})"><circle cx="-25" cy="5" r="5.5" fill="#C58A5D"/><circle cx="25" cy="5" r="5.5" fill="#C58A5D"/><circle r="26" fill="${SKIN}"/>
       <path d="M-27 1C-31 -40 31 -40 27 1C22 -5 20 -9 18 -13C8 -6 -8 -7 -14 -14C-18 -8 -22 -4 -27 1Z" fill="${HAIR}"/>
       ${eye(-9)}${eye(9)}<circle cx="${-15 + f}" cy="12" r="4" fill="#E0705F" opacity=".45"/><circle cx="${15 + f * .5}" cy="12" r="4" fill="#E0705F" opacity=".45"/>
-      ${p.open ? `<path d="M${-5.5 + f} 12h11c0 8-11 8-11 0Z" fill="#7A1C22"/>` : `<path d="M${-5 + f} 13q5 4.500 10 0" stroke="${HAIR}" stroke-width="2.4"/>`}</g>
+      ${p.open ? `<path d="M${-5.5 + f} 12h11c0 8-11 8-11 0Z" fill="#7A1C22"/>` : `<path d="M${-5 + f} 13q5 4.500 10 0" stroke="${HAIR}" stroke-width="2.4"/>`}</g>${p.kbBack ? '' : kb}
     ${['al', 'ar'].filter(q => !back.includes(q)).map(L).join('')}`;
 }
 const group = (inner, cls = '', attr = '') => `<g class="fighter ${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${attr}>${inner}</g>`;
 const fighter = (name, belt) => group(figure(POSES[name], belt, name), name);
 /* The frame that shows an exercise best when it stands still. */
-const KEY = { front: 2, turning: 2, side: 2, downward: 1, squat: 1, lunge: 1, jacks: 1, crunch: 1, bridge: 1, fold: 1, reach: 1, tul: 3, block: 1, circles: 1 };
+const KEY = { front: 2, turning: 2, side: 2, downward: 1, squat: 1, lunge: 1, jacks: 1, crunch: 1, bridge: 1, fold: 1, reach: 1, tul: 3, block: 1, circles: 1, kbdead: 1, kbmarch: 1, kbdrag: 2, kbhigh: 1 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function frameAt(id, ms) {
   const fr = MOVES[id], total = fr.reduce((n, f) => n + f[1] + f[2], 0); let t = ms % total;

@@ -195,9 +195,10 @@ const sunArt = min => `<svg class="sunny" viewBox="0 0 100 100" aria-hidden="tru
 const VIEWS = {
   training() {
     const m = C.monday(C.today()), wk = C.weekStats(S, m), list = [...S.workouts].sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : 0);
-    const head = `<header class="top"><div><h1>Training</h1><p>${wk.workouts} ${wk.workouts === 1 ? 'workout' : 'workouts'} this week</p></div>${wtab === 'log' ? `<button type="button" class="btn" data-act="workout">${I('plus')}Workout</button>` : ''}</header><div class="seg full" role="group" aria-label="Training view">${[['lib', 'Library'], ['log', 'History'], ['timer', 'Timer']].map(([k, l]) => `<button type="button" data-act="wtab" data-v="${k}" aria-pressed="${wtab === k}">${l}</button>`).join('')}</div>`;
+    const head = `<header class="top"><div><h1>Training</h1><p>${wk.workouts} ${wk.workouts === 1 ? 'workout' : 'workouts'} this week</p></div>${wtab === 'log' ? `<button type="button" class="btn" data-act="workout">${I('plus')}Workout</button>` : ''}</header><div class="seg full" role="group" aria-label="Training view">${[['lib', 'Library'], ['log', 'History'], ['gym', 'Gym'], ['timer', 'Timer']].map(([k, l]) => `<button type="button" data-act="wtab" data-v="${k}" aria-pressed="${wtab === k}">${l}</button>`).join('')}</div>`;
     if (wtab === 'timer') return head + timerView();
     if (wtab === 'lib') return head + libraryView();
+    if (wtab === 'gym') return head + gymView();
     return head + `<section class="card"><h2>This week</h2>${bars(wk)}</section>
       <h2 class="out">History</h2>${list.length ? `<ul class="card list">${list.map(w => `<li><button type="button" data-act="ed-workout" data-v="${w.id}"><span><b>${esc(w.name || w.type)}</b><em>${nice(w.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${w.name ? ` · ${w.type}` : ''}${w.ex.length ? ` · ${w.ex.length} ${w.ex.length === 1 ? 'exercise' : 'exercises'}` : ''}</em></span><span class="num">${w.min}<small>${w.km ? `min · ${num(w.km)} km` : 'min'}</small></span></button></li>`).join('')}</ul>` : `<div class="card">${blankArt(Art.bag(myBelt().color), 'Your first session starts here', 'Follow one from the library, or log one you have done.', '<div class="pair"><button type="button" class="btn grow" data-act="wtab" data-v="lib">Open library</button><button type="button" class="btn ghost grow" data-act="workout">Log a workout</button></div>')}</div>`}`;
   },
@@ -638,6 +639,44 @@ const PLAY = {
   'p-train': () => { wtab = 'lib'; go('training'); }
 };
 
+/* ---------- gym: the user's own lifts ---------- */
+const CONDS = ['Tired', 'Okay', 'Strong', 'Peak'], shortDay = d => nice(d, { day: 'numeric', month: 'short' });
+function gymView() {
+  const g = S.gym, info = g.lifts.map(l => [l, C.liftInfo(l)]), top = Math.max(1, ...info.map(x => x[1].now.kg));
+  return `<section class="card k-blue gym"><div class="row"><h2>Current condition</h2>${g.cond ? `<span class="hint">Set ${g.cond.date === C.today() ? 'today' : shortDay(g.cond.date)}</span>` : ''}</div><div class="opts" role="group" aria-label="Current condition">${CONDS.map((t, i) => `<button type="button" data-act="cond" data-v="${i + 1}" aria-pressed="${g.cond?.v === i + 1}">${t}</button>`).join('')}</div></section>
+    ${info.length ? `<div class="row out"><h2>My lifts</h2><button type="button" class="btn" data-act="lift">${I('plus')}Add lift</button></div><ul class="card list k-blue lifts">${info.map(([l, x]) => `<li><button type="button" data-act="ed-lift" data-v="${l.id}"><span><b>${esc(l.name)}</b><em>${l.side ? 'Each side · ' : ''}${x.best > x.now.kg + .04 ? `Best ${W(x.best)}` : `Updated ${shortDay(x.now.date)}`}</em><i class="bar"><i style="--p:${x.now.kg / top}"></i></i></span><span class="num">${W(x.now.kg)}<small>${U()}${Math.abs(x.change) > .04 ? ` ${x.change > 0 ? '▲' : '▼'} ${W(Math.abs(x.change))}` : ''}</small></span></button></li>`).join('')}</ul>`
+    : `<div class="card k-blue">${blankArt(Art.still('squat', myBelt().color), 'Track your own lifts', 'Add any exercise and the weight you lift. Update it as you get stronger.', `<button type="button" class="btn" data-act="lift">${I('plus')}Add your first lift</button>`)}</div>`}`;
+}
+function liftSheet(id) {
+  const l = id && S.gym.lifts.find(x => x.id === id), x = l && C.liftInfo(l);
+  openSheet(`${head(l ? 'Update lift' : 'Add lift')}<form id="gform" class="form" novalidate data-id="${l ? id : ''}"><label>Exercise<input name="name" maxlength="40" autocomplete="off" placeholder="Name of the exercise" value="${esc(l?.name)}"></label>
+    <div class="two"><label>Weight (${U()})<input name="kg" type="number" inputmode="decimal" step="any" value="${x ? val(x.now.kg, U()) : ''}"></label><label>Date<input name="date" type="date" max="${C.today()}" value="${C.today()}"></label></div>
+    <fieldset><legend>This weight is</legend><div class="opts two">${[['', 'Total'], ['1', 'Each side']].map(([v, t]) => `<label class="opt"><input type="radio" name="side" value="${v}" ${!!l?.side === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
+    <p class="err" role="alert"></p><button class="btn wide big">Save lift</button>
+    ${l ? `<div><h2>History</h2><ul class="glog">${[...l.log].reverse().map(e => `<li><span>${nice(e.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${W(e.kg)} ${U()}</b>${l.log.length > 1 ? `<button type="button" class="icon" data-act="lift-rm" data-v="${e.date}" aria-label="Remove ${nice(e.date)}">${I('x')}</button>` : ''}</li>`).join('')}</ul></div><button type="button" class="btn text wide" data-act="lift-del">Delete this lift</button>` : ''}</form>`);
+  sheet.scrollTop = 0;
+}
+function saveLift(f) {
+  const x = new FormData(f), id = f.dataset.id, name = x.get('name').trim(), v = parseFloat(x.get('kg')), date = x.get('date'), u = U(), old = S.gym.lifts.find(l => l.id === id), was = old && C.liftInfo(old);
+  const kg = was && v === val(was.now.kg, u) ? was.now.kg : C.toKg(v, u);
+  if (!name) return showErr(f, { error: 'Enter the name of the exercise.', at: 'name' });
+  if (S.gym.lifts.some(l => l.id !== id && l.name.toLowerCase() === name.toLowerCase())) return showErr(f, { error: 'You already have a lift with this name. Open it to update the weight.', at: 'name' });
+  if (!C.within(kg, C.LIMITS.lift)) return showErr(f, { error: `Enter a weight between ${C.fmt(C.LIMITS.lift[0], u)} and ${C.fmt(C.LIMITS.lift[1], u)} ${u}.`, at: 'kg' });
+  if (!C.isDate(date) || date > C.today()) return showErr(f, { error: 'Choose a date that is not in the future.', at: 'date' });
+  const undo = snap(), l = old || { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), log: [] };
+  /* Renaming alone should not add a new entry to the log. */
+  const same = was && kg === was.now.kg && date === C.today() && !!x.get('side') === old.side && name !== old.name;
+  l.name = name; l.side = !!x.get('side'); if (!same) C.putLift(l, { date, kg }); if (!old) S.gym.lifts.push(l);
+  if (!save()) return undo();
+  const best = was && kg > was.best + .04; sheet.close(); buzz(18); render(true); if (best) setTimeout(() => burstAt($('.lifts') || view, 60), 250); toast(best ? 'New personal best!' : 'Lift saved', 'Undo', undo);
+}
+const GYM = {
+  lift: () => liftSheet(), 'ed-lift': b => liftSheet(b.dataset.v),
+  cond: b => { const v = +b.dataset.v; S.gym.cond = S.gym.cond?.v === v && S.gym.cond.date === C.today() ? null : { v, date: C.today() }; if (!save()) return; buzz(8); render(true); $(`[data-act=cond][data-v="${v}"]`)?.focus({ preventScroll: true }); },
+  'lift-rm': b => { const undo = snap(), id = $('#gform').dataset.id, l = S.gym.lifts.find(x => x.id === id); l.log = l.log.filter(e => e.date !== b.dataset.v); if (!save()) return undo(); render(true); liftSheet(id); toast('Entry removed', 'Undo', () => { undo(); if (sheet.open) sheet.close(); }); },
+  'lift-del': () => { const undo = snap(), id = $('#gform').dataset.id; S.gym.lifts = S.gym.lifts.filter(x => x.id !== id); if (!save()) return undo(); sheet.close(); render(true); toast('Lift deleted', 'Undo', undo); }
+};
+
 /* ---------- measurements ---------- */
 function measureSheet(date) {
   const old = date && S.measures.find(x => x.date === date);
@@ -696,7 +735,7 @@ async function savePhoto(f) {
   sheet.close(); buzz(18); await loadPhotos(); toast(old ? 'Date saved' : 'Photo saved on this device');
 }
 
-const FORMS = { woform: saveWorkout, mform: saveMeasure, phform: savePhoto };
+const FORMS = { woform: saveWorkout, mform: saveMeasure, phform: savePhoto, gform: saveLift };
 const MORE = {
   quick: quickSheet, workout: () => workoutSheet(), 'ed-workout': b => workoutSheet(b.dataset.v), measure: () => measureSheet(), 'ed-measure': b => measureSheet(b.dataset.v), photo: pickPhoto, 'ph-open': b => photoSheet(+b.dataset.v),
   'q-meal': () => { sheet.close(); const h = new Date().getHours(); openMeal = h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 22 ? 'dinner' : 'snacks'; go('checkin'); setTimeout(() => { const i = $(`[data-meal=${openMeal}]`); openMeal = ''; i?.scrollIntoView({ block: 'center' }); i?.focus(); }, 80); },
@@ -740,7 +779,7 @@ const ACT = {
   'do-restore': async () => { const r = pending; pending = null; if (r) swap(r.state, 'Backup restored', r.photos && await Promise.all(r.photos.map(async p => ({ date: p.date, blob: await (toBlob(p.data)) })))); },
   wipe: () => openSheet(`${head('Delete all my data?')}<p class="hint">This removes your profile, weights, workouts, photos and every check-in from this device. Without a backup file they cannot be recovered later.</p><div class="form"><button type="button" class="btn wide" data-act="backup-first">Back up first</button><button type="button" class="btn ghost wide" data-act="do-wipe">Delete everything</button><button type="button" class="btn text wide" data-act="close">Cancel</button></div>`),
   'backup-first': () => { sheet.close(); backup(); }, 'do-wipe': () => swap(C.blank(), 'All data deleted', []),
-  ...MORE, ...PLAY
+  ...MORE, ...PLAY, ...GYM
 };
 document.addEventListener('click', e => { if (e.target === sheet) return sheet.close(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act]?.(b); });
 document.addEventListener('submit', e => {

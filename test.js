@@ -56,6 +56,14 @@ const sn = C.blank(); sn.profile = { ...s.profile }; sn.days = { '2026-12-22': {
 assert.equal(C.weekStats(sn, '2026-12-21').sun, 35); assert.equal(C.streak(sn, '2026-12-23').now, 2);
 assert.equal(C.readBackup(C.makeBackup(sn)).state.days['2026-12-22'].sun, 15); sn.days['2026-12-22'].sun = 9999; assert.equal(C.readBackup(C.makeBackup(sn)).state.days['2026-12-22'].sun, undefined);
 
+// Gym
+const gy = C.blank(); gy.profile = { ...s.profile }; const lf = { id: 'g1', name: 'Test', side: true, log: [] }; gy.gym.lifts.push(lf); gy.gym.cond = { v: 3, date: '2026-12-26' };
+C.putLift(lf, { date: '2026-12-20', kg: 50 }); C.putLift(lf, { date: '2026-12-10', kg: 60 }); C.putLift(lf, { date: '2026-12-26', kg: 55 }); C.putLift(lf, { date: '2026-12-26', kg: 57 });
+const li = C.liftInfo(lf); assert.equal(li.now.kg, 57); assert.equal(li.best, 60); assert.equal(li.change, 7); assert.equal(li.n, 3);
+assert.deepEqual(C.readBackup(C.makeBackup(gy)).state.gym, gy.gym); assert.deepEqual(C.readBackup(oldFile).state.gym, { cond: null, lifts: [] });
+gy.gym.lifts.push({ name: 'x', log: [{ date: 'bad', kg: 5 }] }, { name: '', log: [{ date: '2026-12-26', kg: 5 }] }, null); gy.gym.cond.v = 9;
+const gb = C.readBackup(C.makeBackup(gy)); assert.equal(gb.skipped, 3); assert.equal(gb.state.gym.lifts.length, 1); assert.equal(gb.state.gym.cond, null);
+
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
 assert.equal(L.SESSIONS.length, 10); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 10);

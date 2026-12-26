@@ -231,6 +231,10 @@ dialog h2{font-size:20px}dialog>.hint{margin:10px 0 16px}dialog .stats{margin-to
 #sun{flex-wrap:wrap;outline:0}#sun>.hint{width:100%;margin-top:-4px}.sunny{width:88px;flex:none}.sunny circle{fill:var(--k)}.sunny path{stroke:rgba(255,255,255,.16);stroke-width:7;stroke-linecap:round;fill:none;transition:stroke .3s}.sunny .on{stroke:var(--k)}
 .quick .tile:nth-child(5){grid-column:1/-1;min-height:0;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}.quick .tile:nth-child(5) .tile-top{margin:0}
 .sun-w{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.sun-w .i{color:var(--k)}.sun-w b{margin-left:auto;font-weight:600}
+.gym .opts [aria-pressed=true]{background:var(--kb);color:var(--kt);box-shadow:none}
+.row.out{margin:10px 4px -4px}.lifts button>span:first-child{flex:1;min-width:0}.lifts b{overflow-wrap:anywhere}.lifts .bar{display:block;margin-top:9px}.lifts .bar i{background:var(--k)}
+.glog{list-style:none;padding:0;margin-top:6px}.glog li{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line)}.glog li span{flex:1;color:var(--mut)}.glog b{font-weight:600}.glog .icon{background:none;box-shadow:none;color:var(--mut)}
+.opts.two{margin:0}.opts.two .opt span{justify-content:center;min-height:48px;font-size:16px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .seg.full button{flex:1}.seg button:disabled{opacity:.45;cursor:default}
 .span{grid-column:1/-1}.hint.pad{padding:12px 0 2px}
@@ -286,5 +290,5 @@ summary b{font-weight:500}summary span{color:var(--mut);overflow:hidden;text-ove
 .shots{display:flex;gap:10px;overflow-x:auto;margin-top:14px;scrollbar-width:none}.shots button{flex:none;font-size:13px;color:var(--mut);padding:0}.shots img{display:block;width:76px;height:101px;object-fit:cover;border-radius:12px;margin-bottom:5px}
 .big-ph{width:100%;max-height:46dvh;object-fit:contain;border-radius:18px;background:#000}
 @media(max-height:640px){.p-clock{font-size:60px}.p-info{min-height:96px}.p-info h2{font-size:22px}#player[open]{gap:8px}}
-@media(max-width:350px){.sunny{width:72px}.say h2{font-size:20px}.weigh{grid-template-columns:112px minmax(0,1fr);gap:14px}.weigh .dial{width:112px}.weigh .huge{font-size:34px}.coins{grid-template-columns:repeat(3,1fr)}.timer .huge{font-size:60px}.seg.full button{padding:0 4px;font-size:14px;min-width:0}#nav button{font-size:11px}.huge{font-size:62px}.glass{width:72px}.water{gap:14px}.seg.small button{min-width:36px}}
+@media(max-width:350px){.gym .opts{gap:6px}.gym .opts button{font-size:14px;padding:0 2px}.sunny{width:72px}.say h2{font-size:20px}.weigh{grid-template-columns:112px minmax(0,1fr);gap:14px}.weigh .dial{width:112px}.weigh .huge{font-size:34px}.coins{grid-template-columns:repeat(3,1fr)}.timer .huge{font-size:60px}.seg.full button{padding:0 4px;font-size:14px;min-width:0}#nav button{font-size:11px}.huge{font-size:62px}.glass{width:72px}.water{gap:14px}.seg.small button{min-width:36px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}}

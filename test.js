@@ -76,6 +76,12 @@ const mp = C.blank(); mp.profile = { ...s.profile }; mp.days = { '2026-12-26': {
 const mb = C.readBackup(C.makeBackup(mp, [{ date: '2026-12-26', meal: 'lunch', data: 'data:image/jpeg;base64,AAAA' }, { date: '2026-12-26', meal: 'junk', data: 'data:image/jpeg;base64,AAAA' }]));
 assert.deepEqual(mb.photos.map(p => p.meal), ['lunch', undefined]); assert.deepEqual(mb.state.days['2026-12-26'].meals, { breakfast: { text: 'x' }, lunch: { text: '', pic: 2 }, dinner: { text: '', kcal: 500 } }); assert.equal(C.mealCount(mb.state.days['2026-12-26']), 3);
 
+// Share card
+const sf = C.blank(); sf.profile = { ...s.profile, startDate: '2026-12-26' }; let F = C.shareFacts(sf, '2026-12-26'); assert.deepEqual(F, { all: [{ id: 'day', pick: 'Day number', n: 1 }], min: 0 });
+sf.weights = [{ date: '2026-12-26', kg: 78 }]; sf.workouts = [{ id: 'a', date: '2026-12-26', min: 30, type: 'Other', name: '', note: '', ex: [] }]; sf.days = { '2026-12-25': { exercise: 15, mood: 3 }, '2026-12-26': { exercise: 5 } };
+F = C.shareFacts(sf, '2026-12-28'); assert.deepEqual(F.all.map(x => x.id), ['lost', 'streak', 'workouts', 'day']); assert.equal(F.all[0].kg, 2); assert.equal(F.all[3].n, 3); assert.equal(F.min, 50);
+sf.weights[0].kg = 81; assert(!C.shareFacts(sf, '2026-12-28').all.some(x => x.id === 'lost')); sf.weights[0].kg = 50; assert(!C.shareFacts(sf, '2026-12-28').all.some(x => x.id === 'lost'));
+
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
 assert.equal(L.SESSIONS.length, 11); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 11);

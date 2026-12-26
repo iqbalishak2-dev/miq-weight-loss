@@ -49,7 +49,7 @@ const P = {
   left: '<path d="m14.500 5-7 7 7 7"/>', right: '<path d="m9.500 5 7 7-7 7"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/>',
   tick: '<path d="m6 12.500 4 4 8-9"/>',
-  save: '<path d="M12 4v11m-4.500-4L12 15.500 16.500 11M5 19.500h14"/>', up: '<path d="M12 15.500V4.500M7.500 9 12 4.500 16.500 9M5 19.500h14"/>',
+  save: '<path d="M12 4v11m-4.500-4L12 15.500 16.500 11M5 19.500h14"/>', share: '<circle cx="6.500" cy="12" r="2.500"/><circle cx="17" cy="6" r="2.500"/><circle cx="17" cy="18" r="2.500"/><path d="m8.800 10.800 6-3.500M8.800 13.200l6 3.500"/>', up: '<path d="M12 15.500V4.500M7.500 9 12 4.500 16.500 9M5 19.500h14"/>',
   flame: '<path d="M12 3.500c.5 3.500 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2.200-4.600.3 1.500 1 2.300 1.900 2.600-.4-3.500.2-6.500 1.400-8.500z"/>',
   gym: '<path d="M8 12h8M8 7.500v9M16 7.500v9M4.500 9.500v5M19.500 9.500v5"/>', trend: '<path d="m4 16 5.500-5.500 3.500 3.500L20 7M15 7h5v5"/>',
   meal: '<path d="M7 4v16M4.500 4v4.500a2.500 2.500 0 0 0 5 0V4M17 20v-6.500M17 13.500c-2 0-3-1.700-3-4.500s1.200-5 3-5z"/>', clock: '<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 2M9.500 3h5"/>',
@@ -209,6 +209,7 @@ const VIEWS = {
     return `<header class="top"><div><h1>Progress</h1><p>See how far you have come</p></div></header>
       ${link('weight', 'scale', 'Weight history', `${W(C.currentKg(S))} ${U()} now, ${S.weights.length} ${S.weights.length === 1 ? 'entry' : 'entries'}`)}
       ${link('review', 'cal', 'Weekly review', 'Your week in numbers, and what comes next')}
+      <button type="button" class="card go" data-act="share">${I('share')}<span><b>Share my progress</b><em>Make a picture to send or post</em></span>${I('right')}</button>
       <section class="card"><div class="row"><h2>Milestones</h2><span class="hint">${got} of ${ms.length}</span></div><ul class="coins">${ms.map(m => `<li class="${m.ok ? 'on' : ''}"><span class="coin ${badge(m.id)} ${m.ok ? 'on' : ''}">${m.mark}</span>${m.label}<span class="sr">${m.ok ? ', earned' : ', not yet'}</span></li>`).join('')}</ul></section>
       <section class="card"><div class="row"><h2>Before and after</h2><button type="button" class="btn ghost" data-act="photo">${I('cam')}Add photo</button></div>${photoView()}</section>
       <section class="card"><div class="row"><h2>Measurements</h2><button type="button" class="btn ghost" data-act="measure">${I('plus')}Add</button></div>${M.length ? `<dl class="parts">${C.PARTS.filter(latest).map(k => { const df = latest(k) - start(k); return `<div><dt>${cap(k)}</dt><dd>${num(latest(k))}<small>cm</small></dd><span class="hint">${Math.abs(df) < .05 ? (M.filter(x => x[k]).length > 1 ? 'no change' : 'first entry') : `${df > 0 ? '▲' : '▼'} ${num(Math.abs(df))} since ${nice(M.find(x => x[k]).date)}`}</span></div>`; }).join('')}</dl><div class="chips">${[...M].reverse().map(x => `<button type="button" data-act="ed-measure" data-v="${x.date}">${nice(x.date, { day: 'numeric', month: 'short', year: '2-digit' })}</button>`).join('')}</div>` : blankArt(Art.tape(myBelt().color), 'The scale is not the whole story', 'Weight can stay the same while your shape changes. Once a month is enough.')}</section>`;
@@ -404,16 +405,16 @@ function setDay(k, v) {
 }
 
 /* ---------- backup ---------- */
+/* Phones get the share menu. Everything else downloads. Returns false when the user backs out. */
+async function sendFile(file) {
+  try { if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return 'shared'; } }
+  catch (e) { if (e?.name === 'AbortError') return false; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); return 'saved';
+}
 async function backup() {
   const prev = S.lastBackup; S.lastBackup = C.today();
   const name = `miq-journey-backup-${C.today()}.json`, text = C.makeBackup(S, await Promise.all((await allPhotos().catch(() => PH)).map(async p => ({ date: p.date, ...(p.meal && { meal: p.meal }), data: await toData(p.blob) })))), file = new File([text], name, { type: 'application/json' });
-  try {
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-    else throw 0;
-  } catch (e) {
-    if (e?.name === 'AbortError') { S.lastBackup = prev; return toast('Backup cancelled'); }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
-  }
+  if (!await sendFile(file)) { S.lastBackup = prev; return toast('Backup cancelled'); }
   save(); render(true); toast('Backup file created. Check that you can find it.');
 }
 function restore() {
@@ -545,6 +546,47 @@ function timerBoot() {
   if (tab === 'training') render(true); else paintNavTimer();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && T.run) { awake(true); timerTick(); } });
+
+/* ---------- shareable card ---------- */
+const CARD = { lost: ['red', '#A3192E', '#C9243D', '#FF5C6C', '255,59,78'], streak: ['gold', '#A86A00', '#D18B0C', '#FFC83D', '255,200,61'], workouts: ['blue', '#17479E', '#2563CF', '#6EA8FF', '63,128,238'], day: ['green', '#0F6B3E', '#1A9155', '#4FD68C', '40,168,102'] };
+let SC = null;
+function shareSheet() {
+  const f = C.shareFacts(S, C.today()); SC = { f, id: f.all[0].id, name: !!S.profile.name, file: null, turn: 0 };
+  openSheet(`${head('Share my progress')}<div class="ses share"><canvas width="1080" height="1350" role="img"></canvas>
+    ${f.all.length > 1 ? `<fieldset><legend>Big number</legend><div class="chips wrap">${f.all.map(x => `<button type="button" data-act="sc-pick" data-v="${x.id}" aria-pressed="${x.id === SC.id}">${x.pick}</button>`).join('')}</div></fieldset>` : ''}
+    ${S.profile.name ? `<div class="row"><span>Show my name</span><div class="seg" role="group" aria-label="Show my name">${[['1', 'Yes'], ['', 'No']].map(([v, t]) => `<button type="button" data-act="sc-name" data-v="${v}" aria-pressed="${!!v === SC.name}">${t}</button>`).join('')}</div></div>` : ''}
+    <button type="button" class="btn wide big" data-act="sc-send" disabled>${I('share')}Share picture</button><p class="hint">${f.all[0].id === 'lost' ? 'Weight lost shows only when you pick it. ' : ''}Your body weight is never on the card. Nothing leaves your phone until you share it.</p></div>`);
+  paintCard();
+}
+async function paintCard() {
+  const my = ++SC.turn, cv = $('.share canvas', sheet), btn = $('[data-act=sc-send]', sheet), { f, id } = SC, [, d1, d2, k, glow] = CARD[id]; btn.disabled = true;
+  const val = x => x.id === 'lost' ? [W(x.kg), `${U()} lost`] : x.id === 'day' ? [`Day ${x.n.toLocaleString('en')}`, 'of my journey'] : [x.n.toLocaleString('en'), x.label], main = f.all.find(x => x.id === id), [big, label] = val(main);
+  const rest = f.all.filter(x => x.id !== id && x.id !== 'lost').map(val); if (f.min) rest.push(f.min < 100 ? [String(f.min), 'min of exercise'] : [num(f.min / 60), 'hours of exercise']);
+  const art = new Image(); art.src = 'data:image/svg+xml,' + encodeURIComponent(Art.scene('proud', myBelt().color).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="824" ').replaceAll('var(--d1,#A3192E)', d1).replaceAll('var(--d2,#BC2038)', d2));
+  try { await Promise.all([art.decode(), ...['700 200px "Barlow Condensed"', '600 50px Barlow', '500 40px Barlow'].map(x => document.fonts.load(x))]); } catch {}
+  if (!SC || my !== SC.turn || !cv.isConnected) return;
+  const g = cv.getContext('2d'), mid = 540, text = (s, x, y, font, fill, max) => { g.font = font; g.fillStyle = fill; g.fillText(s, x, y, max); };
+  g.fillStyle = '#0B0F17'; g.fillRect(0, 0, 1080, 1350);
+  for (const [x, y, r, a] of [[120, -60, 1000, .34], [1000, 1400, 800, .2]]) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${glow},${a})`); gr.addColorStop(1, `rgba(${glow},0)`); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1350); }
+  g.fillStyle = '#D81E34'; g.beginPath(); g.arc(118, 118, 54, 0, 7); g.fill(); g.textAlign = 'center'; text('MIQ', 118, 135, '700 47px "Barlow Condensed"', '#fff');
+  g.textAlign = 'left'; const who = SC.name ? `${S.profile.name.trim()}’s journey` : 'My journey'; let title = who; g.font = '600 46px Barlow';
+  if (g.measureText(title).width > 800) { while (g.measureText(title + '…').width > 800) title = title.slice(0, -1); title += '…'; }
+  text(title, 200, 112, '600 46px Barlow', '#F4F6FB'); text(nice(C.today(), { day: 'numeric', month: 'long', year: 'numeric' }), 200, 162, '500 34px Barlow', '#A3ACBD');
+  if (art.naturalWidth) g.drawImage(art, 230, 208, 620, 638);
+  g.textAlign = 'center'; g.shadowColor = `rgba(${glow},.55)`; g.shadowBlur = 50; text(big.toUpperCase(), mid, 1040, '700 230px "Barlow Condensed"', '#F4F6FB', 960); g.shadowBlur = 0; text(label, mid, 1104, '600 50px Barlow', k);
+  const col = 960 / Math.max(1, rest.length);
+  if (rest.length) { g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.roundRect ? g.roundRect(60, 1150, 960, 150, 36) : g.rect(60, 1150, 960, 150); g.fill(); }
+  rest.forEach(([a, b], i) => { const x = 60 + col * (i + .5); text(a, x, 1227, '700 70px "Barlow Condensed"', '#F4F6FB', col - 30); text(b, x, 1272, '500 29px Barlow', '#A3ACBD', col - 30); });
+  cv.setAttribute('aria-label', `Card preview: ${title}. ${big} ${label}.${rest.map(r => ` ${r.join(' ')}.`).join('')}`);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png')); if (!SC || my !== SC.turn || !blob) return;
+  SC.file = new File([blob], `miq-progress-${C.today()}.png`, { type: 'image/png' }); btn.disabled = false;
+}
+const SHARE = {
+  share: shareSheet,
+  'sc-pick': b => { SC.id = b.dataset.v; $$('[data-act=sc-pick]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz(8); paintCard(); },
+  'sc-name': b => { SC.name = !!b.dataset.v; $$('[data-act=sc-name]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz(8); paintCard(); },
+  'sc-send': async () => { if (await sendFile(SC.file) === 'saved') toast('Picture saved to your downloads'); }
+};
 
 /* ---------- library and guided player ---------- */
 let group = 'All', PL = null, plTick;
@@ -835,7 +877,7 @@ const ACT = {
   'do-restore': async () => { const r = pending; pending = null; if (r) swap(r.state, 'Backup restored', r.photos && await Promise.all(r.photos.map(async p => ({ date: p.date, meal: p.meal, blob: toBlob(p.data) })))); },
   wipe: () => openSheet(`${head('Delete all my data?')}<p class="hint">This removes your profile, weights, workouts, photos and every check-in from this device. Without a backup file they cannot be recovered later.</p><div class="form"><button type="button" class="btn wide" data-act="backup-first">Back up first</button><button type="button" class="btn ghost wide" data-act="do-wipe">Delete everything</button><button type="button" class="btn text wide" data-act="close">Cancel</button></div>`),
   'backup-first': () => { sheet.close(); backup(); }, 'do-wipe': () => swap(C.blank(), 'All data deleted', []),
-  ...MORE, ...PLAY, ...GYM, ...MEALPIC
+  ...MORE, ...PLAY, ...GYM, ...MEALPIC, ...SHARE
 };
 document.addEventListener('click', e => { if (e.target === sheet) return sheet.close(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act]?.(b); });
 document.addEventListener('submit', e => {

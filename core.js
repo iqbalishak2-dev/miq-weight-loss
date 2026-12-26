@@ -92,6 +92,17 @@
     return list.map(([id, mark, label, ok]) => ({ id, mark, label, ok }));
   };
 
+  /* What the shareable card may say. Never body weight itself, and no weight lost for someone under the healthy range. */
+  const shareFacts = (s, t) => {
+    const p = s.profile, kg = currentKg(s), lost = p.goal === 'lose' && bmi(kg, p.height) >= 18.5 ? p.startKg - kg : 0, W = s.workouts.length, best = streak(s, t).best;
+    const min = [...new Set([...Object.keys(s.days), ...s.workouts.map(w => w.date)])].reduce((n, d) => n + exerciseMin(s, d), 0), n = (x, one, many) => x === 1 ? one : many;
+    const all = [
+      lost > .049 && { id: 'lost', pick: 'Weight lost', kg: lost }, best > 1 && { id: 'streak', pick: 'Best streak', n: best, label: 'day streak' }, W && { id: 'workouts', pick: 'Workouts', n: W, label: n(W, 'workout', 'workouts') },
+      { id: 'day', pick: 'Day number', n: Math.max(1, dayNum(t) - dayNum(p.startDate) + 1) }
+    ].filter(Boolean);
+    return { all, min };
+  };
+
   /* The belt shown on the character. It follows the best streak, so a missed day never takes it away. */
   const BELTS = [[0, 'White', '#F4F6FB'], [3, 'Yellow', '#F5C93B'], [7, 'Green', '#2F9E58'], [14, 'Blue', '#2F6FDB'], [30, 'Red', '#E02A3F'], [100, 'Black', '#20242F']];
   const belt = best => { const i = BELTS.findLastIndex(b => best >= b[0]), n = BELTS[i + 1]; return { name: BELTS[i][1], color: BELTS[i][2], next: n ? n[1] : null, at: n ? n[0] : null }; };
@@ -206,6 +217,6 @@
   }
   const makeBackup = (s, photos = []) => JSON.stringify({ app: 'miq-weight-loss', exportedAt: new Date().toISOString(), data: s, photos }, null, 1);
 
-  root.Core = { LB, LIMITS, iso, today, dayNum, addDays, isDate, within, toUnit, toKg, fmt, bmi, healthyMinKg, blank, sorted, latest, currentKg, putWeight, lossProgress, dayFilled, weekCheckins, inRange, MEALS, PARTS, TYPES, mealCount, activeDays, streak, exerciseMin, challenge, syncChallenge, challengesDone, milestones, beats, liftInfo, putLift, BELTS, belt, plan, monday, weekStats, phaseAt, backupDue, readBackup, makeBackup };
+  root.Core = { LB, LIMITS, iso, today, dayNum, addDays, isDate, within, toUnit, toKg, fmt, bmi, healthyMinKg, blank, sorted, latest, currentKg, putWeight, lossProgress, dayFilled, weekCheckins, inRange, MEALS, PARTS, TYPES, mealCount, activeDays, streak, exerciseMin, challenge, syncChallenge, challengesDone, milestones, shareFacts, beats, liftInfo, putLift, BELTS, belt, plan, monday, weekStats, phaseAt, backupDue, readBackup, makeBackup };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

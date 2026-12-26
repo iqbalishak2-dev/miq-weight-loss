@@ -233,6 +233,9 @@ dialog h2{font-size:20px}dialog>.hint{margin:10px 0 16px}dialog .stats{margin-to
 .sun-w{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.sun-w .i{color:var(--k)}.sun-w b{margin-left:auto;font-weight:600}
 .gym .opts [aria-pressed=true]{background:var(--kb);color:var(--kt);box-shadow:none}
 .row.out{margin:10px 4px -4px}.lifts button>span:first-child{flex:1;min-width:0}.lifts b{overflow-wrap:anywhere}.lifts .bar{display:block;margin-top:9px}.lifts .bar i{background:var(--k)}
+#pickers{display:grid;gap:12px}#pickers .chips{margin:0 -18px;padding:0 18px}#pickers .chips button{flex:none}#pickers .chips [aria-pressed=true]{background:var(--kb);color:var(--kt);box-shadow:none}
+.picks{display:flex;flex-wrap:wrap;gap:8px}.picks button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--field);font-weight:500;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}.picks .on{box-shadow:inset 0 0 0 1.5px var(--k)}
+.lifts .num small+small{color:var(--k)}
 .glog{list-style:none;padding:0;margin-top:6px}.glog li{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line)}.glog li span{flex:1;color:var(--mut)}.glog b{font-weight:600}.glog .icon{background:none;box-shadow:none;color:var(--mut)}
 .opts.two{margin:0}.opts.two .opt span{justify-content:center;min-height:48px;font-size:16px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

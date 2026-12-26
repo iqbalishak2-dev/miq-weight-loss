@@ -641,19 +641,25 @@ const PLAY = {
 
 /* ---------- gym: the user's own lifts ---------- */
 const CONDS = ['Tired', 'Okay', 'Strong', 'Peak'], shortDay = d => nice(d, { day: 'numeric', month: 'short' });
+const lw = e => `${W(e.kg)} ${U()}${e.reps ? ` × ${e.reps}` : ''}`;
+let part = 'Chest';
+const pickers = () => { const have = S.gym.lifts.map(l => l.name.toLowerCase()), left = Lib.GYM[part].filter(n => !have.includes(n.replace('*', '').toLowerCase()));
+  return `<div class="chips" role="group" aria-label="Body part">${Object.keys(Lib.GYM).map(g => `<button type="button" data-act="gym-part" data-v="${g}" aria-pressed="${g === part}">${g}</button>`).join('')}</div><div class="picks">${left.map(n => `<button type="button" data-act="gym-pick" data-v="${n}">${n.replace('*', '')}</button>`).join('') || '<p class="hint">You have added all of these.</p>'}</div>`; };
 function gymView() {
   const g = S.gym, info = g.lifts.map(l => [l, C.liftInfo(l)]), top = Math.max(1, ...info.map(x => x[1].now.kg));
   return `<section class="card k-blue gym"><div class="row"><h2>Current condition</h2>${g.cond ? `<span class="hint">Set ${g.cond.date === C.today() ? 'today' : shortDay(g.cond.date)}</span>` : ''}</div><div class="opts" role="group" aria-label="Current condition">${CONDS.map((t, i) => `<button type="button" data-act="cond" data-v="${i + 1}" aria-pressed="${g.cond?.v === i + 1}">${t}</button>`).join('')}</div></section>
-    ${info.length ? `<div class="row out"><h2>My lifts</h2><button type="button" class="btn" data-act="lift">${I('plus')}Add lift</button></div><ul class="card list k-blue lifts">${info.map(([l, x]) => `<li><button type="button" data-act="ed-lift" data-v="${l.id}"><span><b>${esc(l.name)}</b><em>${l.side ? 'Each side · ' : ''}${x.best > x.now.kg + .04 ? `Best ${W(x.best)}` : `Updated ${shortDay(x.now.date)}`}</em><i class="bar"><i style="--p:${x.now.kg / top}"></i></i></span><span class="num">${W(x.now.kg)}<small>${U()}${Math.abs(x.change) > .04 ? ` ${x.change > 0 ? '▲' : '▼'} ${W(Math.abs(x.change))}` : ''}</small></span></button></li>`).join('')}</ul>`
+    ${info.length ? `<div class="row out"><h2>My lifts</h2><button type="button" class="btn" data-act="lift">${I('plus')}Add lift</button></div><ul class="card list k-blue lifts">${info.map(([l, x]) => `<li><button type="button" data-act="ed-lift" data-v="${l.id}"><span><b>${esc(l.name)}</b><em>${l.side ? 'Each side · ' : ''}${C.beats(x.best, x.now) ? `Best ${lw(x.best)}` : `Updated ${shortDay(x.now.date)}`}</em><i class="bar"><i style="--p:${x.now.kg / top}"></i></i></span><span class="num">${W(x.now.kg)}<small>${U()}${x.now.reps ? ` × ${x.now.reps}` : ''}</small>${Math.abs(x.change) > .04 ? `<small>${x.change > 0 ? '▲' : '▼'} ${W(Math.abs(x.change))} ${U()}</small>` : x.reps ? `<small>${x.reps > 0 ? '▲' : '▼'} ${Math.abs(x.reps)} ${Math.abs(x.reps) === 1 ? 'rep' : 'reps'}</small>` : ''}</span></button></li>`).join('')}</ul>`
     : `<div class="card k-blue">${blankArt(Art.still('squat', myBelt().color), 'Track your own lifts', 'Add any exercise and the weight you lift. Update it as you get stronger.', `<button type="button" class="btn" data-act="lift">${I('plus')}Add your first lift</button>`)}</div>`}`;
 }
 function liftSheet(id) {
   const l = id && S.gym.lifts.find(x => x.id === id), x = l && C.liftInfo(l);
   openSheet(`${head(l ? 'Update lift' : 'Add lift')}<form id="gform" class="form" novalidate data-id="${l ? id : ''}"><label>Exercise<input name="name" maxlength="40" autocomplete="off" placeholder="Name of the exercise" value="${esc(l?.name)}"></label>
-    <div class="two"><label>Weight (${U()})<input name="kg" type="number" inputmode="decimal" step="any" value="${x ? val(x.now.kg, U()) : ''}"></label><label>Date<input name="date" type="date" max="${C.today()}" value="${C.today()}"></label></div>
+    ${l ? '' : `<div id="pickers" class="k-blue">${pickers()}</div>`}
+    <div class="two"><label>Weight (${U()})<input name="kg" type="number" inputmode="decimal" step="any" value="${x ? val(x.now.kg, U()) : ''}"></label><label>Reps (optional)<input name="reps" type="number" inputmode="numeric" value="${x?.now.reps || ''}"></label></div>
+    <label>Date<input name="date" type="date" max="${C.today()}" value="${C.today()}"></label>
     <fieldset><legend>This weight is</legend><div class="opts two">${[['', 'Total'], ['1', 'Each side']].map(([v, t]) => `<label class="opt"><input type="radio" name="side" value="${v}" ${!!l?.side === !!v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
     <p class="err" role="alert"></p><button class="btn wide big">Save lift</button>
-    ${l ? `<div><h2>History</h2><ul class="glog">${[...l.log].reverse().map(e => `<li><span>${nice(e.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${W(e.kg)} ${U()}</b>${l.log.length > 1 ? `<button type="button" class="icon" data-act="lift-rm" data-v="${e.date}" aria-label="Remove ${nice(e.date)}">${I('x')}</button>` : ''}</li>`).join('')}</ul></div><button type="button" class="btn text wide" data-act="lift-del">Delete this lift</button>` : ''}</form>`);
+    ${l ? `<div><h2>History</h2><ul class="glog">${[...l.log].reverse().map(e => `<li><span>${nice(e.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span><b>${lw(e)}</b>${l.log.length > 1 ? `<button type="button" class="icon" data-act="lift-rm" data-v="${e.date}" aria-label="Remove ${nice(e.date)}">${I('x')}</button>` : ''}</li>`).join('')}</ul></div><button type="button" class="btn text wide" data-act="lift-del">Delete this lift</button>` : ''}</form>`);
   sheet.scrollTop = 0;
 }
 function saveLift(f) {
@@ -663,14 +669,19 @@ function saveLift(f) {
   if (S.gym.lifts.some(l => l.id !== id && l.name.toLowerCase() === name.toLowerCase())) return showErr(f, { error: 'You already have a lift with this name. Open it to update the weight.', at: 'name' });
   if (!C.within(kg, C.LIMITS.lift)) return showErr(f, { error: `Enter a weight between ${C.fmt(C.LIMITS.lift[0], u)} and ${C.fmt(C.LIMITS.lift[1], u)} ${u}.`, at: 'kg' });
   if (!C.isDate(date) || date > C.today()) return showErr(f, { error: 'Choose a date that is not in the future.', at: 'date' });
+  const reps = x.get('reps') ? parseFloat(x.get('reps')) : 0;
+  if (reps && !(Number.isInteger(reps) && C.within(reps, [1, 200])) || (x.get('reps') && !reps)) return showErr(f, { error: 'Enter reps as a whole number from 1 to 200, or leave it empty.', at: 'reps' });
+  const entry = { date, kg, ...(reps && { reps }) };
   const undo = snap(), l = old || { id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), log: [] };
   /* Renaming alone should not add a new entry to the log. */
-  const same = was && kg === was.now.kg && date === C.today() && !!x.get('side') === old.side && name !== old.name;
-  l.name = name; l.side = !!x.get('side'); if (!same) C.putLift(l, { date, kg }); if (!old) S.gym.lifts.push(l);
+  const same = was && kg === was.now.kg && reps === (was.now.reps || 0) && date === C.today() && !!x.get('side') === old.side && name !== old.name;
+  l.name = name; l.side = !!x.get('side'); if (!same) C.putLift(l, entry); if (!old) S.gym.lifts.push(l);
   if (!save()) return undo();
-  const best = was && kg > was.best + .04; sheet.close(); buzz(18); render(true); if (best) setTimeout(() => burstAt($('.lifts') || view, 60), 250); toast(best ? 'New personal best!' : 'Lift saved', 'Undo', undo);
+  const best = was && C.beats(entry, was.best); sheet.close(); buzz(18); render(true); if (best) setTimeout(() => burstAt($('.lifts') || view, 60), 250); toast(best ? 'New personal best!' : 'Lift saved', 'Undo', undo);
 }
 const GYM = {
+  'gym-part': b => { part = b.dataset.v; const s = $('#pickers .chips').scrollLeft; $('#pickers').innerHTML = pickers(); $('#pickers .chips').scrollLeft = s; $(`[data-act=gym-part][data-v=${part}]`).focus({ preventScroll: true }); },
+  'gym-pick': b => { const f = $('#gform'), n = b.dataset.v; f.elements.name.value = n.replace('*', ''); f.elements.side.value = n.endsWith('*') ? '1' : ''; $('.err', f).textContent = ''; $$('[data-act=gym-pick]').forEach(x => x.classList.toggle('on', x === b)); buzz(8); f.elements.kg.focus(); },
   lift: () => liftSheet(), 'ed-lift': b => liftSheet(b.dataset.v),
   cond: b => { const v = +b.dataset.v; S.gym.cond = S.gym.cond?.v === v && S.gym.cond.date === C.today() ? null : { v, date: C.today() }; if (!save()) return; buzz(8); render(true); $(`[data-act=cond][data-v="${v}"]`)?.focus({ preventScroll: true }); },
   'lift-rm': b => { const undo = snap(), id = $('#gform').dataset.id, l = S.gym.lifts.find(x => x.id === id); l.log = l.log.filter(e => e.date !== b.dataset.v); if (!save()) return undo(); render(true); liftSheet(id); toast('Entry removed', 'Undo', () => { undo(); if (sheet.open) sheet.close(); }); },

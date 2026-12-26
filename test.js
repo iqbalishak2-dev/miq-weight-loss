@@ -59,10 +59,17 @@ assert.equal(C.readBackup(C.makeBackup(sn)).state.days['2026-12-22'].sun, 15); s
 // Gym
 const gy = C.blank(); gy.profile = { ...s.profile }; const lf = { id: 'g1', name: 'Test', side: true, log: [] }; gy.gym.lifts.push(lf); gy.gym.cond = { v: 3, date: '2026-12-26' };
 C.putLift(lf, { date: '2026-12-20', kg: 50 }); C.putLift(lf, { date: '2026-12-10', kg: 60 }); C.putLift(lf, { date: '2026-12-26', kg: 55 }); C.putLift(lf, { date: '2026-12-26', kg: 57 });
-const li = C.liftInfo(lf); assert.equal(li.now.kg, 57); assert.equal(li.best, 60); assert.equal(li.change, 7); assert.equal(li.n, 3);
+const li = C.liftInfo(lf); assert.equal(li.now.kg, 57); assert.equal(li.best.kg, 60); assert.equal(li.change, 7); assert.equal(li.n, 3);
 assert.deepEqual(C.readBackup(C.makeBackup(gy)).state.gym, gy.gym); assert.deepEqual(C.readBackup(oldFile).state.gym, { cond: null, lifts: [] });
 gy.gym.lifts.push({ name: 'x', log: [{ date: 'bad', kg: 5 }] }, { name: '', log: [{ date: '2026-12-26', kg: 5 }] }, null); gy.gym.cond.v = 9;
 const gb = C.readBackup(C.makeBackup(gy)); assert.equal(gb.skipped, 3); assert.equal(gb.state.gym.lifts.length, 1); assert.equal(gb.state.gym.cond, null);
+
+// Reps and exercise list
+assert(C.beats({ kg: 70, reps: 8 }, { kg: 70, reps: 6 }) && C.beats({ kg: 71 }, { kg: 70, reps: 9 }) && !C.beats({ kg: 70, reps: 8 }, { kg: 70 }) && !C.beats({ kg: 60, reps: 20 }, { kg: 70, reps: 1 }) && !C.beats({ kg: 70 }, { kg: 70, reps: 5 }));
+gy.gym.lifts = [{ id: 'r', name: 'R', side: false, log: [{ date: '2026-12-20', kg: 70, reps: 6 }, { date: '2026-12-26', kg: 70, reps: 8 }] }];
+assert.equal(C.liftInfo(gy.gym.lifts[0]).reps, 2); assert.deepEqual(C.readBackup(C.makeBackup(gy)).state.gym.lifts, gy.gym.lifts);
+gy.gym.lifts[0].log[1].reps = 2.5; assert.equal(C.readBackup(C.makeBackup(gy)).state.gym.lifts[0].log[1].reps, undefined);
+const all = Object.values(require('./library.js').GYM).flat(); assert.equal(new Set(all).size, all.length); assert(all.every(n => n.length <= 40)); console.log(all.length, 'gym exercises');
 
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);

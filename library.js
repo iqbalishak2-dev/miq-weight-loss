@@ -27,6 +27,15 @@
   const GROUPS = ['All', 'Taekwondo', 'Strength', 'Cardio', 'Stretch'];
   /* One colour per kind of training. The k- classes in styles.css hold the shades. */
   const COLOR = { Taekwondo: 'red', Strength: 'blue', Cardio: 'gold', Stretch: 'green' };
+  /* Gym exercises to pick from. A star marks ones usually counted per side, such as dumbbells. */
+  const GYM = {
+    Chest: ['Bench press', 'Incline bench press', 'Dumbbell press*', 'Chest fly*', 'Machine chest press'],
+    Back: ['Deadlift', 'Lat pulldown', 'Barbell row', 'Seated cable row', 'Dumbbell row*'],
+    Legs: ['Squat', 'Leg press', 'Romanian deadlift', 'Leg extension', 'Leg curl', 'Hip thrust', 'Calf raise'],
+    Shoulders: ['Overhead press', 'Dumbbell shoulder press*', 'Lateral raise*', 'Face pull'],
+    Arms: ['Bicep curl*', 'Hammer curl*', 'Preacher curl', 'Triceps pushdown', 'Skull crusher'],
+    Core: ['Cable crunch', 'Weighted sit-up', 'Russian twist']
+  };
   /* What a finished session is saved as in the workout history. */
   const LOG_AS = { Taekwondo: 'Taekwondo', Strength: 'Strength', Cardio: 'Other', Stretch: 'Other' };
 
@@ -43,6 +52,6 @@
   const minutes = (s, rounds) => Math.max(1, Math.round(seconds(s, rounds) / 60));
   /* One suggestion a day, rotating, with the user's favourites first when they have some. */
   const pick = (dayNum, likes = []) => { const fav = SESSIONS.filter(s => likes.includes(s.type)), pool = fav.length && dayNum % 3 !== 2 ? fav : SESSIONS; return pool[dayNum % pool.length]; };
-  root.Lib = { EX, TUL, SESSIONS, GROUPS, COLOR, LOG_AS, timeline, seconds, minutes, pick };
+  root.Lib = { EX, TUL, SESSIONS, GROUPS, GYM, COLOR, LOG_AS, timeline, seconds, minutes, pick };
   if (typeof module !== 'undefined') module.exports = root.Lib;
 })(typeof window !== 'undefined' ? window : globalThis);

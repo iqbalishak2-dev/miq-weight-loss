@@ -107,7 +107,9 @@
   };
 
   /* Gym: each lift keeps a dated log, one weight per day. */
-  const liftInfo = l => { const log = sorted(l.log), now = log.at(-1), prev = log.at(-2); return { now, first: log[0], best: Math.max(...log.map(x => x.kg)), change: prev ? now.kg - prev.kg : 0, n: log.length }; };
+  /* Heavier wins. At the same weight more reps wins, but only when both entries have reps. */
+  const beats = (a, b) => a.kg > b.kg + .04 || (Math.abs(a.kg - b.kg) <= .04 && !!b.reps && (a.reps || 0) > b.reps);
+  const liftInfo = l => { const log = sorted(l.log), now = log.at(-1), prev = log.at(-2); return { now, best: log.reduce((m, x) => beats(x, m) ? x : m), change: prev ? now.kg - prev.kg : 0, reps: prev?.reps && now.reps ? now.reps - prev.reps : 0, n: log.length }; };
   const putLift = (l, entry) => { l.log = sorted(l.log.filter(x => x.date !== entry.date).concat(entry)); };
 
   const monday = d => addDays(d, -((dayNum(d) + 3) % 7));
@@ -193,7 +195,7 @@
       const log = arr(l?.log).filter(x => x && isDate(x.date) && within(x.kg, LIMITS.lift)), name = String(l?.name || '').trim().slice(0, 40);
       if (!name || !log.length) { skipped++; continue; }
       let id = /^[\w-]{1,40}$/.test(l.id) ? l.id : 'g'; while (gids.has(id)) id += 'x'; gids.add(id);
-      const o = { id, name, side: l.side === true, log: [] }; log.forEach(x => putLift(o, { date: x.date, kg: x.kg })); out.gym.lifts.push(o);
+      const o = { id, name, side: l.side === true, log: [] }; log.forEach(x => putLift(o, { date: x.date, kg: x.kg, ...(Number.isInteger(x.reps) && within(x.reps, [1, 200]) ? { reps: x.reps } : {}) })); out.gym.lifts.push(o);
     }
     /* undefined = an older backup made before photos existed, so photos on the device are left alone. */
     let photos;
@@ -204,6 +206,6 @@
   }
   const makeBackup = (s, photos = []) => JSON.stringify({ app: 'miq-weight-loss', exportedAt: new Date().toISOString(), data: s, photos }, null, 1);
 
-  root.Core = { LB, LIMITS, iso, today, dayNum, addDays, isDate, within, toUnit, toKg, fmt, bmi, healthyMinKg, blank, sorted, latest, currentKg, putWeight, lossProgress, dayFilled, weekCheckins, inRange, MEALS, PARTS, TYPES, mealCount, activeDays, streak, exerciseMin, challenge, syncChallenge, challengesDone, milestones, liftInfo, putLift, BELTS, belt, plan, monday, weekStats, phaseAt, backupDue, readBackup, makeBackup };
+  root.Core = { LB, LIMITS, iso, today, dayNum, addDays, isDate, within, toUnit, toKg, fmt, bmi, healthyMinKg, blank, sorted, latest, currentKg, putWeight, lossProgress, dayFilled, weekCheckins, inRange, MEALS, PARTS, TYPES, mealCount, activeDays, streak, exerciseMin, challenge, syncChallenge, challengesDone, milestones, beats, liftInfo, putLift, BELTS, belt, plan, monday, weekStats, phaseAt, backupDue, readBackup, makeBackup };
   if (typeof module !== 'undefined') module.exports = root.Core;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 /* Original illustrations, drawn in code so they stay sharp, work offline and change with the user's day. */
 (() => {
-const SKIN = '#DDA274', SHADE = '#B4C0D6', CLOTH = '#F4F6FB', HAIR = '#141824';
+const SHADE = '#B4C0D6', CLOTH = '#F4F6FB', HAIR = '#141824';
 /* Joints per pose. s = shoulders, h = hips. al/ar = arms and ll/lr = legs on the left/right of the picture, each from body to tip.
    fl/fr = feet as [dx, dy, angle]. t = head tilt, look = where the face points. back = limbs drawn behind the body. */
 const BASE = { head: [100, 52], s: [[81, 90], [119, 90]], h: [[88, 134], [112, 134]], al: [[80, 92], [62, 114], [84, 108]], ar: [[120, 92], [138, 114], [116, 104]], ll: [[91, 136], [83, 164], [79, 190]], lr: [[109, 136], [117, 164], [121, 190]], fl: [-4, 2, 0], fr: [4, 2, 0], look: 0, t: 0 };
@@ -64,34 +64,69 @@ const at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], xy
 const mix = (a, b, t) => Array.isArray(a) ? a.map((x, i) => mix(x, b[i], t)) : typeof a === 'number' ? a + (b - a) * t : t < .5 ? a : b;
 const blend = (a, b, t) => { const o = {}; for (const k of ['head', 's', 'h', 'al', 'ar', 'll', 'lr', 'fl', 'fr', 'look', 't']) o[k] = mix(a[k], b[k], t); const n = t < .5 ? a : b; return { ...o, open: n.open, closed: n.closed, back: n.back, fist: n.fist, kb: a.kb && b.kb && mix(a.kb, b.kb, t), kbBack: n.kbBack }; };
 const bell = ([x, y, r]) => `<g class="kb" transform="translate(${xy([x, y])}) rotate(${r.toFixed(1)})"><path d="M-8 14L-9 2Q-8 -3 0 -3T9 2L8 14" stroke="#8D98AD" stroke-width="5"/><circle cy="21" r="13.500" fill="#232B3B" stroke="#8D98AD" stroke-width="2"/><path d="M-8 17a9 9 0 0 1 5 -5" stroke="#fff" stroke-opacity=".45" stroke-width="2.500"/></g>`;
-function limb(p, key, cls) {
-  const [a, b, c] = p[key], arm = key[0] === 'a', w = arm ? 16 : 20, d = `M${xy(a)}L${xy(b)}L${xy(at(b, c, .8))}`, f = key === 'll' ? p.fl : p.fr;
-  const tip = arm ? `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${p.fist === key ? 12 : 8.5}" fill="${SKIN}" stroke="#B97B50" stroke-width="1.5"/>` : `<ellipse rx="13" ry="7" fill="${SKIN}" transform="translate(${xy([c[0] + f[0], c[1] + f[1]])}) rotate(${f[2].toFixed(1)})"/>`;
-  const near = p.fist === key; return `<g class="${cls}">${near ? '' : tip}<path d="${d}" stroke="${SHADE}" stroke-width="${w + 4}"/><path d="${d}" stroke="${CLOTH}" stroke-width="${w}"/>${near ? tip : ''}</g>`;
+const TOP = '#1B1E27', TIGHT = '#444B5A', RIM = '#8391AC', FACE = '#EDB98A', LINE = '#12141B';
+const off = (a, b, d) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (b[1] - a[1]) / l * d, y = -(b[0] - a[0]) / l * d; return [[a[0] + x, a[1] + y], [b[0] + x, b[1] + y]]; };
+function limb(p, key, cls, trim, dobok) {
+  const [a, b, c] = p[key], arm = key[0] === 'a', w = arm ? 16 : 17, e = at(b, c, .8), d = `M${xy(a)}L${xy(b)}L${xy(e)}`, f = key === 'll' ? p.fl : p.fr;
+  if (dobok) {
+    const W2 = arm ? 16 : 20, near = p.fist === key, [q1, q2] = [off(e, c, W2 / 2)[0], off(e, c, -W2 / 2)[0]];
+    const tip = arm ? `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${near ? 12 : 8.5}" fill="${FACE}" stroke="#A86B42" stroke-width="1.5"/>` : `<ellipse rx="13" ry="7" fill="${FACE}" stroke="#A86B42" stroke-width="1.2" transform="translate(${xy([c[0] + f[0], c[1] + f[1]])}) rotate(${f[2].toFixed(1)})"/>`;
+    return `<g class="${cls}">${near ? '' : tip}<path d="${d}" stroke="${SHADE}" stroke-width="${W2 + 4}"/><path d="${d}" stroke="${CLOTH}" stroke-width="${W2}"/><path d="M${xy(q1)}L${xy(q2)}" stroke="${SHADE}" stroke-width="1.4"/>${near ? tip : ''}</g>`;
+  }
+  if (arm) {
+    const k = key === 'ar' ? 5.2 : -5.2, [s1, s2] = off(a, b, k), [s3, s4] = off(b, at(b, c, .66), k);
+    const tip = `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${p.fist === key ? 11 : 8}" fill="${FACE}" stroke="#A86B42" stroke-width="1.5"/>`, near = p.fist === key;
+    return `<g class="${cls}">${near ? '' : tip}<path d="${d}" stroke="${RIM}" stroke-width="${w + 3}"/><path d="${d}" stroke="${TOP}" stroke-width="${w}"/><path d="M${xy(s1)}L${xy(at(s2, s3, .5))}L${xy(s4)}" stroke="${trim}" stroke-width="2.8"/><path d="M${xy(off(at(b, c, .72), c, 7)[0])}L${xy(off(at(b, c, .72), c, -7)[0])}" stroke="${RIM}" stroke-width="1.3"/>${near ? tip : ''}</g>`;
+  }
+  const knee = at(a, b, .8), leg = `M${xy(a)}L${xy(knee)}`, h = off(knee, b, 1), hem = off(at(a, b, .98), b, 11)[0], hem2 = off(at(a, b, .98), b, -11)[0], x = c[0] + f[0], y = c[1] + f[1];
+  const shoe = `<g transform="translate(${xy([x, y])}) rotate(${f[2].toFixed(1)})"><ellipse rx="13.500" ry="7.500" fill="#F7F9FC" stroke="#8793A8" stroke-width="1.5"/><path d="M-12 3.500Q0 9.500 12 3.500" stroke="#A9B3C4" stroke-width="2.400"/></g>`;
+  return `<g class="${cls}">${shoe}<path d="${d}" stroke="${RIM}" stroke-width="${w + 3}"/><path d="${d}" stroke="${TIGHT}" stroke-width="${w}"/>
+    <path d="${leg}" stroke="${RIM}" stroke-width="25" stroke-linecap="butt"/><path d="M${xy(a)}L${xy(at(a, b, .77))}" stroke="${TOP}" stroke-width="22" stroke-linecap="butt"/><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="11" fill="${TOP}"/></g>`;
 }
-function figure(p, belt = '#F4F6FB', name = '') {
-  const [x, y] = p.head, [s1, s2] = p.s, [h1, h2] = p.h, back = p.back || [], mid = at(s1, s2, .5), b1 = at(s1, h1, .74), b2 = at(s2, h2, .74), k = at(b1, b2, .5), f = p.look, neck = at(mid, k, .5);
-  const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, u = unit(mid, k), v = unit(b1, b2);
-  const e1 = [b1[0] - v[0] * 7, b1[1] - v[1] * 7], e2 = [b2[0] + v[0] * 7, b2[1] + v[1] * 7], l1 = [mid[0] - v[0] * 9 - u[0] * 8, mid[1] - v[1] * 9 - u[1] * 8], l2 = [mid[0] + v[0] * 9 - u[0] * 8, mid[1] + v[1] * 9 - u[1] * 8];
-  const body = `M${xy(s1)}L${xy(s2)}L${xy(h2)}L${xy(h1)}Z`, cls = key => name === 'kick' && key === 'lr' ? 'kick' : key;
-  const eye = dx => p.closed ? `<path d="M${dx - 4 + f} 4q4 4 8 0" stroke="${HAIR}" stroke-width="2.4"/>` : `<ellipse class="eye" cx="${dx + f}" cy="4" rx="2.7" ry="3.5" fill="${HAIR}"/>`;
-  const L = key => limb(p, key, cls(key));
-  const kb = p.kb ? bell(p.kb) : '';
+/* suit 'dobok' = the ITF uniform, anything else = the training top. The belt colour becomes the zip and stripes there, gold for black so it shows. */
+function figure(p, belt = '#F4F6FB', name = '', flip, suit) {
+  const [x, y] = p.head, [s1, s2] = p.s, [h1, h2] = p.h, back = p.back || [], mid = at(s1, s2, .5), hipm = at(h1, h2, .5), f = p.look, dobok = suit === 'dobok', dan = belt === '#20242F', trim = dan ? '#F5C93B' : belt;
+  const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, u = unit(mid, hipm), v = unit(s1, s2), hv = unit(h1, h2);
+  const on = (o, a, b) => [o[0] + v[0] * a + u[0] * b, o[1] + v[1] * a + u[1] * b];
+  const b1 = at(s1, h1, .86), b2 = at(s2, h2, .86), k = at(b1, b2, .5), e1 = [b1[0] - hv[0] * 7, b1[1] - hv[1] * 7], e2 = [b2[0] + hv[0] * 7, b2[1] + hv[1] * 7];
+  const body = `M${xy(s1)}L${xy(s2)}L${xy(h2)}L${xy(h1)}Z`, cls = key => name === 'kick' && key === 'lr' ? 'kick' : key, L = key => limb(p, key, cls(key), trim, dobok);
+  const ang = Math.atan2(v[1], v[0]) * 180 / Math.PI, wide = Math.min(1, Math.hypot(s2[0] - s1[0], s2[1] - s1[1]) / 34), lg = on(mid, (flip ? -10 : 10) * wide, 13);
+  const mark = (o, q) => `<g transform="translate(${xy(o)}) rotate(${ang.toFixed(1)}) scale(${flip ? -q : q} ${q})"><path d="M-7.500 -4.500H8L7 4.500H-8.500Z" fill="#D81E34"/><path d="M-5.800 2.500V-2.300L-3.700 .600L-1.600 -2.300V2.500M.8 -2.300V2.500M3 -1.200Q3 -2.300 4.200 -2.300T5.600 -1.200V1.200Q5.600 2.300 4.300 2.300T3 1.200ZM4.700 1.200L6.200 3" stroke="#fff" stroke-width="1.250"/></g>`;
+  const logo = wide < .7 ? '' : mark(lg, .9);
+  const eye = dx => p.closed ? `<path d="M${dx - 4 + f} 2q4 4 8 0" stroke="${LINE}" stroke-width="2.2"/>` : `<g class="eye"><ellipse cx="${dx + f}" cy="1.500" rx="3.500" ry="4.200" fill="${LINE}"/><circle cx="${dx + f + 1.2}" cy="-.2" r="1.200" fill="#fff"/></g>`;
+  /* ITF jacket: straight opening in the middle, white collar, crest on the left chest, school mark on the right. Black edging below the belt is for black belts only. */
+  const jacket = () => {
+    const c1 = at(s1, h1, .72), c2 = at(s2, h2, .72), c = at(c1, c2, .5), g1 = [c1[0] - hv[0] * 7, c1[1] - hv[1] * 7], g2 = [c2[0] + hv[0] * 7, c2[1] + hv[1] * 7], dn = unit(c, hipm), low = (q, m, w) => [q[0] + dn[0] * m + hv[0] * w, q[1] + dn[1] * m + hv[1] * w];
+    const len = Math.hypot(hipm[0] - c[0], hipm[1] - c[1]) + 10, k1 = low(c1, len, -11), k2 = low(c2, len, 11), kc = at(k1, k2, .5), edge = dan ? HAIR : SHADE, ew = dan ? 3.6 : 1.6, vee = on(mid, 0, 9), n1 = on(mid, -9, -8), n2 = on(mid, 9, -8), side = flip ? -1 : 1;
+    return `<path d="${body}" stroke="${SHADE}" stroke-width="20"/><path d="${body}" fill="${CLOTH}" stroke="${CLOTH}" stroke-width="16"/>
+    <path d="M${xy(g1)}L${xy(k1)}L${xy(k2)}L${xy(g2)}Z" fill="${CLOTH}" stroke="${SHADE}" stroke-width="2"/><path d="M${xy(g1)}L${xy(k1)}L${xy(k2)}L${xy(g2)}M${xy(c)}L${xy(kc)}" stroke="${edge}" stroke-width="${ew}"/>
+    <path d="M${xy(n1)}L${xy(vee)}L${xy(n2)}Z" fill="${FACE}"/><path d="M${xy(n1)}L${xy(vee)}L${xy(n2)}" stroke="${SHADE}" stroke-width="7"/><path d="M${xy(n1)}L${xy(vee)}L${xy(n2)}" stroke="${CLOTH}" stroke-width="4.4"/><path d="M${xy(vee)}L${xy(c)}" stroke="${SHADE}" stroke-width="1.8"/>
+    ${wide < .7 ? '' : `<circle cx="${on(mid, 11 * side * wide, 14)[0].toFixed(1)}" cy="${on(mid, 11 * side * wide, 14)[1].toFixed(1)}" r="4" fill="#2F6FDB" stroke="${HAIR}" stroke-width="1.2"/>${mark(on(mid, -11 * side * wide, 14), .62)}`}
+    <path d="M${xy(g1)}L${xy(g2)}" stroke="${dan ? '#5A6478' : HAIR}" stroke-width="11"/><g class="tails"><path d="M${xy(c)}l-7 21M${xy(c)}l9 19" stroke="${dan ? '#5A6478' : HAIR}" stroke-width="8.500"/><path d="M${xy(c)}l-7 21M${xy(c)}l9 19" stroke="${belt}" stroke-width="5.600"/></g>
+    <path d="M${xy(g1)}L${xy(g2)}" stroke="${belt}" stroke-width="7.600"/><circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="5.200" fill="${belt}" stroke="${dan ? '#5A6478' : HAIR}" stroke-width="1.600"/>`;
+  };
+  const top = dobok ? jacket() : `<path d="${body}" stroke="${RIM}" stroke-width="19"/><path d="${body}" fill="${TOP}" stroke="${TOP}" stroke-width="16"/>
+    <path d="M${xy(e1)}L${xy(e2)}" stroke="${RIM}" stroke-width="1.6"/><path d="M${xy(k)}l-2.500 1l-1 9M${xy(k)}l2.500 1l1 8" stroke="#F4F6FB" stroke-width="2.4"/>
+    <path d="M${xy(on(mid, -10, -8))}L${xy(on(mid, -9, -2))}L${xy(on(mid, 0, 4))}L${xy(on(mid, 9, -2))}L${xy(on(mid, 10, -8))}" stroke="${RIM}" stroke-width="9.5"/><path d="M${xy(on(mid, -10, -8))}L${xy(on(mid, -9, -2))}L${xy(on(mid, 0, 4))}L${xy(on(mid, 9, -2))}L${xy(on(mid, 10, -8))}" stroke="${TOP}" stroke-width="7"/>
+    <path d="M${xy(on(mid, 0, 2))}L${xy(on(mid, 0, 19))}" stroke="${trim}" stroke-width="3"/>${logo}`;
+  const kb = p.kb ? bell(p.kb) : '', m = f * .8;
   return `${p.kbBack ? kb : ''}${back.map(L).join('')}${['ll', 'lr'].filter(q => !back.includes(q)).map(L).join('')}
-    <path d="M${xy(at(mid, p.head, .1))}L${xy(at(mid, p.head, .5))}" stroke="#C58A5D" stroke-width="14"/>
-    <path d="${body}" stroke="${SHADE}" stroke-width="20"/><path d="${body}" fill="${CLOTH}" stroke="${CLOTH}" stroke-width="16"/>
-    <path d="M${xy(l1)}L${xy(neck)}L${xy(l2)}Z" fill="${SKIN}" stroke="${HAIR}" stroke-width="3"/><path d="M${xy(neck)}L${xy(k)}" stroke="${SHADE}" stroke-width="2.5"/>
-    <path d="M${xy(e1)}L${xy(e2)}" stroke="${HAIR}" stroke-width="12"/>
-    <g class="tails"><path d="M${xy(k)}l-7 21M${xy(k)}l9 19" stroke="${HAIR}" stroke-width="9.5"/><path d="M${xy(k)}l-7 21M${xy(k)}l9 19" stroke="${belt}" stroke-width="6"/></g>
-    <path d="M${xy(e1)}L${xy(e2)}" stroke="${belt}" stroke-width="8"/><circle cx="${k[0].toFixed(1)}" cy="${k[1].toFixed(1)}" r="5.5" fill="${belt}" stroke="${HAIR}" stroke-width="1.8"/>
-    <g class="head" transform="translate(${xy([x, y])}) rotate(${p.t.toFixed(1)})"><circle cx="-25" cy="5" r="5.5" fill="#C58A5D"/><circle cx="25" cy="5" r="5.5" fill="#C58A5D"/><circle r="26" fill="${SKIN}"/>
-      <path d="M-27 1C-31 -40 31 -40 27 1C22 -5 20 -9 18 -13C8 -6 -8 -7 -14 -14C-18 -8 -22 -4 -27 1Z" fill="${HAIR}"/>
-      ${eye(-9)}${eye(9)}<circle cx="${-15 + f}" cy="12" r="4" fill="#E0705F" opacity=".45"/><circle cx="${15 + f * .5}" cy="12" r="4" fill="#E0705F" opacity=".45"/>
-      ${p.open ? `<path d="M${-5.5 + f} 12h11c0 8-11 8-11 0Z" fill="#7A1C22"/>` : `<path d="M${-5 + f} 13q5 4.500 10 0" stroke="${HAIR}" stroke-width="2.4"/>`}</g>${p.kbBack ? '' : kb}
+    <path d="M${xy(at(mid, p.head, .05))}L${xy(at(mid, p.head, .55))}" stroke="#D29A6B" stroke-width="13"/>
+    ${top}
+    <g class="head" transform="translate(${xy([x, y])}) rotate(${p.t.toFixed(1)}) scale(.9)">
+      <ellipse cx="-24.500" cy="3" rx="5" ry="6.500" fill="#D99F70" stroke="${LINE}" stroke-width="1.2"/><ellipse cx="24.500" cy="3" rx="5" ry="6.500" fill="#D99F70" stroke="${LINE}" stroke-width="1.2"/>
+      <path d="M-24 -8C-24 -34 24 -34 24 -8V6C24 18 12 27 0 27S-24 18 -24 6Z" fill="${FACE}"/>
+      <path d="M-24 2C-23 11 -19 17 -13 19C-9 20 -8 18 -6 20.500C-4 22 -2 20 0 20S4 22 6 20.500C8 18 9 20 13 19C19 17 23 11 24 2V6C24 18 12 27.500 0 27.500S-24 18 -24 6Z" fill="${LINE}"/>
+      <path d="M-25 4C-27 -4 -28 -12 -25 -19C-21 -31 -6 -36 6 -34C19 -33 28 -25 27 -13C27 -6 26 0 25 4C23 0 22 -6 21 -12C15 -17 5 -18 -3 -17C-11 -17 -17 -15 -21 -11C-22 -6 -23 0 -25 4Z" fill="${LINE}"/>
+      <path d="M-19 -17C-14 -25 -4 -29 7 -28M-9 -19C-3 -24 6 -26 15 -24M6 -20C11 -21 17 -21 21 -18" stroke="#4A5164" stroke-width="1.800"/>
+      <path d="M${-15 + f} -6.500q5 -3.200 10 -.8M${5 + f} -7.300q5 -2.400 10 .8" stroke="${LINE}" stroke-width="3"/>${eye(-10)}${eye(10)}
+      <circle cx="${-16 + f}" cy="9" r="3" fill="#E0705F" opacity=".35"/><circle cx="${16 + f * .5}" cy="9" r="3" fill="#E0705F" opacity=".35"/><path d="M${-1.5 + f} 7.500q1.500 1.200 3 0" stroke="#B97A4C" stroke-width="1.500"/>
+      <path d="M${-7.5 + m} 11.200Q${-4 + m} 11.600 ${m} 11.200Q${4 + m} 11.600 ${7.5 + m} 11.200" stroke="${LINE}" stroke-width="2.600"/>
+      ${p.open ? `<path d="M${-5 + m} 14.500h10c0 6.500-10 6.500-10 0Z" fill="#7A1C22"/>` : `<path d="M${-5.500 + m} 14.200q5.500 4.600 11 0" stroke="#9C4A34" stroke-width="2"/>`}</g>${p.kbBack ? '' : kb}
     ${['al', 'ar'].filter(q => !back.includes(q)).map(L).join('')}`;
 }
 const group = (inner, cls = '', attr = '') => `<g class="fighter ${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${attr}>${inner}</g>`;
-const fighter = (name, belt) => group(figure(POSES[name], belt, name), name);
+const fighter = (name, belt, suit) => group(figure(POSES[name], belt, name, 0, suit), name);
 /* The frame that shows an exercise best when it stands still. */
 const KEY = { front: 2, turning: 2, side: 2, downward: 1, squat: 1, lunge: 1, jacks: 1, crunch: 1, bridge: 1, fold: 1, reach: 1, tul: 3, block: 1, circles: 1, kbdead: 1, kbmarch: 1, kbdrag: 2, kbhigh: 1 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -104,21 +139,21 @@ const disc = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(
 const floor = (x1, x2) => `<path d="M${x1} 199H${x2}" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>`;
 const svg = (box, inner, cls = '') => `<svg class="art ${cls}" viewBox="${box}" aria-hidden="true">${inner}</svg>`;
 window.Art = {
-  scene: (pose, belt) => svg('0 0 200 206', `${disc(100, 104, 88)}${floor(14, 186)}${pose === 'kick' ? '<path class="whoosh" d="M130 160A70 70 0 0 0 186 112M120 176A92 92 0 0 0 196 128" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>' : ''}${pose === 'proud' ? '<path class="whoosh" d="M100 4v10M44 14l5 9M156 14l-5 9M14 52l9 4M186 52l-9 4" stroke="#fff" stroke-opacity=".75" stroke-width="3.500" stroke-linecap="round"/>' : ''}${fighter(pose, belt)}`),
+  scene: (pose, belt, suit) => svg('0 0 200 206', `${disc(100, 104, 88)}${floor(14, 186)}${pose === 'kick' ? '<path class="whoosh" d="M130 160A70 70 0 0 0 186 112M120 176A92 92 0 0 0 196 128" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>' : ''}${pose === 'proud' ? '<path class="whoosh" d="M100 4v10M44 14l5 9M156 14l-5 9M14 52l9 4M186 52l-9 4" stroke="#fff" stroke-opacity=".75" stroke-width="3.500" stroke-linecap="round"/>' : ''}${fighter(pose, belt, suit)}`),
   bag: belt => svg('0 0 260 206', `${disc(116, 104, 88)}${floor(20, 246)}<path d="M208 0V34" stroke="#A3ACBD" stroke-width="4"/><g class="bag"><rect x="182" y="32" width="52" height="124" rx="17" fill="#D81E34"/><rect x="182" y="58" width="52" height="11" fill="#0B0F17" opacity=".45"/><rect x="182" y="124" width="52" height="11" fill="#0B0F17" opacity=".45"/><rect x="191" y="42" width="7" height="102" rx="3.500" fill="#fff" opacity=".22"/></g>${fighter('kick', belt)}`),
   photos: belt => { const card = (x, r, pose, b) => `<g transform="translate(${x} 14) rotate(${r} 60 80)"><rect width="118" height="164" rx="12" fill="#F4F6FB"/><rect x="9" y="9" width="100" height="124" rx="6" fill="#A3192E"/><g transform="translate(9 14) scale(.5 .58)">${fighter(pose, b)}</g><rect x="32" y="144" width="54" height="7" rx="3.500" fill="#B4C0D6"/></g>`; return svg('0 0 270 200', card(12, -6, 'ready', '#F4F6FB') + card(142, 5, 'proud', belt)); },
   tape: belt => svg('0 0 270 206', `${disc(92, 104, 88)}${floor(6, 178)}<g transform="translate(-8 0)">${fighter('ready', belt)}</g>${[[100, 'Chest'], [122, 'Waist'], [140, 'Hips'], [160, 'Thigh']].map(([y, t]) => `<path d="M${y === 160 ? 120 : 132} ${y}H196" stroke="#FF7582" stroke-width="2.500" stroke-dasharray="3 5" stroke-linecap="round"/><circle cx="${y === 160 ? 118 : 130}" cy="${y}" r="3.500" fill="#FF7582"/><text x="203" y="${y + 5}" fill="#F4F6FB" font-size="15" font-weight="500">${t}</text>`).join('')}`),
   moves: Object.keys(MOVES),
   /* A still picture of one exercise. mirror swaps left and right. */
-  still: (id, belt, mirror) => svg('0 0 200 206', `${disc(100, 104, 88)}${floor(8, 192)}${group(figure(MOVES[id][KEY[id] || 0][0], belt), 'still', mirror ? 'transform="translate(200 0) scale(-1 1)"' : '')}`),
+  still: (id, belt, mirror, suit) => svg('0 0 200 206', `${disc(100, 104, 88)}${floor(8, 192)}${group(figure(MOVES[id][KEY[id] || 0][0], belt, '', mirror, suit), 'still', mirror ? 'transform="translate(200 0) scale(-1 1)"' : '')}`),
   /* The same picture, moving. It stops by itself once its element leaves the page, and holds still while the box has data-hold. */
-  play(box, id, belt, mirror) {
-    box.innerHTML = Art.still(id, belt, mirror); if (calm.matches) return;
+  play(box, id, belt, mirror, suit) {
+    box.innerHTML = Art.still(id, belt, mirror, suit); if (calm.matches) return;
     const g = box.querySelector('.fighter'); let t = 0, last = performance.now(), drawn = 0;
-    const step = now => { if (!g.isConnected) return; if (!('hold' in box.dataset)) t += Math.min(100, now - last); last = now; if (now - drawn > 30) { drawn = now; g.innerHTML = figure(frameAt(id, t), belt); } requestAnimationFrame(step); };
+    const step = now => { if (!g.isConnected) return; if (!('hold' in box.dataset)) t += Math.min(100, now - last); last = now; if (now - drawn > 30) { drawn = now; g.innerHTML = figure(frameAt(id, t), belt, '', mirror, suit); } requestAnimationFrame(step); };
     requestAnimationFrame(step);
   },
   frame: (id, i) => group(figure(MOVES[id][i][0], '#F5C93B'), 'still'), count: id => MOVES[id].length,
-  rest: belt => svg('0 0 200 206', `${disc(100, 116, 82)}${floor(20, 180)}${fighter('rest', belt)}`)
+  rest: (belt, suit) => svg('0 0 200 206', `${disc(100, 116, 82)}${floor(20, 180)}${fighter('rest', belt, suit)}`)
 };
 })();

@@ -591,12 +591,14 @@ const SHARE = {
 /* ---------- library and guided player ---------- */
 let group = 'All', PL = null, plTick;
 const player = $('#player');
-const thumb = (id, mirror) => Art.still(id, myBelt().color, mirror);
+/* Taekwondo sessions are done in the dobok, everything else in training clothes. */
+const suit = s => s.type === 'Taekwondo' ? 'dobok' : '';
+const thumb = (id, s) => Art.still(id, myBelt().color, 0, suit(s));
 function libraryView() {
   const top = Lib.pick(C.dayNum(C.today()), S.profile.likes), list = Lib.SESSIONS.filter(s => group === 'All' || s.type === group), did = id => S.workouts.filter(w => w.lib === id).length;
-  return `<button type="button" class="card feature k-${Lib.COLOR[top.type]}" data-act="lib-open" data-v="${top.id}"><span class="f-art">${thumb(top.art)}</span><span class="f-txt"><em>Suggested today</em><b>${top.name}</b><span>${Lib.minutes(top)} min · ${top.level}</span></span></button>
+  return `<button type="button" class="card feature k-${Lib.COLOR[top.type]}" data-act="lib-open" data-v="${top.id}"><span class="f-art">${thumb(top.art, top)}</span><span class="f-txt"><em>Suggested today</em><b>${top.name}</b><span>${Lib.minutes(top)} min · ${top.level}</span></span></button>
     <div class="chips" role="group" aria-label="Filter sessions">${Lib.GROUPS.map(g => `<button type="button" data-act="lib-group" data-v="${g}" aria-pressed="${group === g}">${Lib.COLOR[g] ? `<i class="kd k-${Lib.COLOR[g]}"></i>` : ''}${g}</button>`).join('')}</div>
-    <div class="lib">${list.map(s => `<button type="button" class="card lib-i k-${Lib.COLOR[s.type]}" data-act="lib-open" data-v="${s.id}">${thumb(s.art)}<b>${s.name}</b><span class="hint">${Lib.minutes(s)} min · ${s.level}</span>${did(s.id) ? `<span class="did">${I('tick')}${did(s.id)}×</span>` : ''}</button>`).join('')}</div>`;
+    <div class="lib">${list.map(s => `<button type="button" class="card lib-i k-${Lib.COLOR[s.type]}" data-act="lib-open" data-v="${s.id}">${thumb(s.art, s)}<b>${s.name}</b><span class="hint">${Lib.minutes(s)} min · ${s.level}</span>${did(s.id) ? `<span class="did">${I('tick')}${did(s.id)}×</span>` : ''}</button>`).join('')}</div>`;
 }
 let LS = null;
 function sessionSheet(id) {
@@ -608,12 +610,12 @@ function sessionSheet(id) {
   paintSession(); sheet.scrollTop = 0;
 }
 function paintSession() {
-  const { s, rounds, tul } = LS, name = x => x[0] === 'tul' ? tul : Lib.EX[x[0]][0], li = x => `<li><button type="button" data-act="lib-see" data-v="${x[0]}">${thumb(x[0])}<span><b>${name(x)}</b><em>${x[2] || (Lib.EX[x[0]][2] ? `${x[1]} sec each ${Lib.EX[x[0]][2] === 'hand' ? 'hand' : 'leg'}` : `${x[1]} sec`)}</em></span></button></li>`;
+  const { s, rounds, tul } = LS, name = x => x[0] === 'tul' ? tul : Lib.EX[x[0]][0], li = x => `<li><button type="button" data-act="lib-see" data-v="${x[0]}">${thumb(x[0], s)}<span><b>${name(x)}</b><em>${x[2] || (Lib.EX[x[0]][2] ? `${x[1]} sec each ${Lib.EX[x[0]][2] === 'hand' ? 'hand' : 'leg'}` : `${x[1]} sec`)}</em></span></button></li>`;
   $('#l-r').textContent = rounds; $('[data-act=lib-start]', sheet).textContent = `Start · ${Lib.minutes(s, rounds)} min`;
   $('.steps', sheet).innerHTML = `<li class="part">Warm up</li>${s.warm.map(li).join('')}<li class="part">Main${rounds > 1 ? `, ${rounds} rounds` : ''}</li>${s.main.map(li).join('')}<li class="part">Cool down</li>${s.cool.map(li).join('')}`;
   if (!LS.see) seeMove(s.art);
 }
-function seeMove(id) { LS.see = id; Art.play($('.stage', sheet), id, myBelt().color); $('.cap', sheet).innerHTML = `<b>${id === 'tul' ? LS.tul : Lib.EX[id][0]}</b> ${Lib.EX[id][1]}`; }
+function seeMove(id) { LS.see = id; Art.play($('.stage', sheet), id, myBelt().color, 0, suit(LS.s)); $('.cap', sheet).innerHTML = `<b>${id === 'tul' ? LS.tul : Lib.EX[id][0]}</b> ${Lib.EX[id][1]}`; }
 
 /* Only voices built into the device are used, so nothing is sent anywhere. */
 const sayIt = t => { if (S.settings.mute) return; try { const v = speechSynthesis.getVoices().find(x => x.localService && x.lang.startsWith('en')); if (!v) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; speechSynthesis.speak(u); } catch {} };
@@ -637,7 +639,7 @@ function showSeg() {
     <div class="p-info" aria-live="polite"><p class="hint">${rest ? (g.first ? 'Get ready' : 'Rest. Next up') : `${k} of ${n}${g.round ? ` · round ${g.round}` : ''}`}</p><h2 id="p-name">${g.name}</h2>${g.side ? `<p class="side">${g.side}</p>` : ''}<p class="tip">${g.tip}</p></div>
     <p class="p-clock" role="timer"></p><div class="p-ring"><i></i></div>
     <div class="p-btns"><button type="button" class="icon" data-act="pl-prev" aria-label="Previous" ${i < 2 ? 'disabled' : ''}>${I('left')}</button><button type="button" class="btn big" data-act="pl-go">${PL.run ? 'Pause' : 'Resume'}</button><button type="button" class="icon" data-act="pl-next" aria-label="Skip">${I('right')}</button></div><p class="hint center p-next">${rest ? '' : next ? `Next: ${next.name}${next.side ? `, ${next.side.toLowerCase()}` : ''}` : 'Last one'}</p>`;
-  player.setAttribute('aria-label', PL.s.name); Art.play($('.stage', player), g.id, myBelt().color, g.mirror); PL.cue = 0; paintPlayer();
+  player.setAttribute('aria-label', PL.s.name); Art.play($('.stage', player), g.id, myBelt().color, g.mirror, suit(PL.s)); PL.cue = 0; paintPlayer();
   if (rest) sayIt(`${g.first ? 'Get ready.' : 'Rest. Next,'} ${g.name}${g.side ? `, ${g.side}` : ''}`);
 }
 function paintPlayer() { const g = PL.segs[PL.i], t = segTime(); $('.p-clock', player).textContent = mmss(Math.ceil(Math.max(0, g.sec - t))); $('.p-ring i', player).style.transform = `scaleX(${Math.max(0, 1 - t / g.sec)})`; }
@@ -657,14 +659,14 @@ function holdSession(run) {
 }
 function askQuit() {
   if (PL.state === 'done') return closeSession(); if (PL.state === 'quit') return; holdSession(false); PL.state = 'quit'; const min = Math.floor((PL.spent + Math.min(PL.acc, PL.segs[PL.i].sec)) / 60);
-  park(); player.className = 'end'; player.innerHTML = `<div class="blank">${Art.rest(myBelt().color)}<h3>Stop here?</h3><p>${min ? `You have done ${min} min. That still counts.` : 'You have only just started. Sessions under a minute are not saved.'}</p></div><div class="form"><button type="button" class="btn wide big" data-act="pl-back">Keep going</button>${min ? '<button type="button" class="btn ghost wide" data-act="pl-save">Save and finish</button>' : ''}<button type="button" class="btn text wide" data-act="pl-leave">Leave without saving</button></div>`;
+  park(); player.className = 'end'; player.innerHTML = `<div class="blank">${Art.rest(myBelt().color, suit(PL.s))}<h3>Stop here?</h3><p>${min ? `You have done ${min} min. That still counts.` : 'You have only just started. Sessions under a minute are not saved.'}</p></div><div class="form"><button type="button" class="btn wide big" data-act="pl-back">Keep going</button>${min ? '<button type="button" class="btn ghost wide" data-act="pl-save">Save and finish</button>' : ''}<button type="button" class="btn text wide" data-act="pl-leave">Leave without saving</button></div>`;
 }
 function endSession(full) {
   clearInterval(plTick); awake(false); if (!full) PL.spent += Math.min(PL.acc, PL.segs[PL.i].sec);
   const min = Math.round(PL.spent / 60), s = PL.s; PL.state = 'done'; PL.run = false; let won = false;
   if (min >= 1) { const w = { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: C.today(), type: Lib.LOG_AS[s.type], min, name: s.tul ? `${s.name}: ${PL.tul}` : s.name, note: '', ex: [], lib: s.id }; PL.undo = snap(); const r = setWorkouts(S.workouts.concat(w), [w.date]); if (!r) { PL.undo(); PL.undo = null; PL.failed = true; } else won = r.won; }
   const saved = min >= 1 && !PL.failed;
-  park(); player.className = 'end'; player.innerHTML = `<div class="blank">${Art.scene(saved ? 'proud' : 'ready', myBelt().color)}<h3>${full ? 'Session complete' : 'Good work'}</h3><p>${saved ? `${s.name}, ${min} min. Saved to your workouts.${won ? ' Challenge completed!' : ''}` : PL.failed ? 'It could not be saved because storage is full or blocked.' : 'That was under a minute, so it was not saved.'}</p></div><div class="form"><button type="button" class="btn wide big" data-act="pl-done">Done</button>${saved ? '<button type="button" class="btn text wide" data-act="pl-undo">Remove from my workouts</button>' : ''}</div>`;
+  park(); player.className = 'end'; player.innerHTML = `<div class="blank">${Art.scene(saved ? 'proud' : 'ready', myBelt().color, suit(s))}<h3>${full ? 'Session complete' : 'Good work'}</h3><p>${saved ? `${s.name}, ${min} min. Saved to your workouts.${won ? ' Challenge completed!' : ''}` : PL.failed ? 'It could not be saved because storage is full or blocked.' : 'That was under a minute, so it was not saved.'}</p></div><div class="form"><button type="button" class="btn wide big" data-act="pl-done">Done</button>${saved ? '<button type="button" class="btn text wide" data-act="pl-undo">Remove from my workouts</button>' : ''}</div>`;
   if (saved) { player.append(...FLOAT); ding(1040, 600); buzz([120, 80, 250]); sayIt('Session complete. Well done.'); setTimeout(() => $('.art', player) && burstAt($('.art', player), 90), 250); }
 }
 function closeSession() { clearInterval(plTick); awake(false); try { speechSynthesis?.cancel(); } catch {} PL = null; park(); player.close(); player.innerHTML = ''; render(true); }

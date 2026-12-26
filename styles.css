@@ -238,6 +238,10 @@ dialog h2{font-size:20px}dialog>.hint{margin:10px 0 16px}dialog .stats{margin-to
 .lifts .num small+small{color:var(--k)}
 .glog{list-style:none;padding:0;margin-top:6px}.glog li{display:flex;align-items:center;gap:12px;min-height:50px;border-top:1px solid var(--line)}.glog li span{flex:1;color:var(--mut)}.glog b{font-weight:600}.glog .icon{background:none;box-shadow:none;color:var(--mut)}
 .opts.two{margin:0}.opts.two .opt span{justify-content:center;min-height:48px;font-size:16px}
+.m-r{display:flex;align-items:center;gap:10px;min-width:0}.m-r>span{min-width:0}.m-r i:empty{display:none}.m-r img{display:block;width:38px;height:38px;border-radius:10px;object-fit:cover}
+.mpics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.mpics button{aspect-ratio:1;border-radius:14px;overflow:hidden;padding:0}.mpics img{display:block;width:100%;height:100%;object-fit:cover}
+.mpics .add{display:flex;align-items:center;justify-content:center;gap:9px;border:1.5px dashed rgba(255,255,255,.28);color:var(--mut);font-weight:500}.mpics .wide{grid-column:1/-1;aspect-ratio:auto;min-height:52px}
+.m-view{margin-top:14px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .seg.full button{flex:1}.seg button:disabled{opacity:.45;cursor:default}
 .span{grid-column:1/-1}.hint.pad{padding:12px 0 2px}

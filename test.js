@@ -71,6 +71,11 @@ assert.equal(C.liftInfo(gy.gym.lifts[0]).reps, 2); assert.deepEqual(C.readBackup
 gy.gym.lifts[0].log[1].reps = 2.5; assert.equal(C.readBackup(C.makeBackup(gy)).state.gym.lifts[0].log[1].reps, undefined);
 const all = Object.values(require('./library.js').GYM).flat(); assert.equal(new Set(all).size, all.length); assert(all.every(n => n.length <= 40)); console.log(all.length, 'gym exercises');
 
+// Meal photos
+const mp = C.blank(); mp.profile = { ...s.profile }; mp.days = { '2026-12-26': { meals: { lunch: { text: '', pic: 2 }, dinner: { text: '', kcal: 500 }, snacks: { text: '' }, breakfast: { text: 'x', pic: 99 } } } };
+const mb = C.readBackup(C.makeBackup(mp, [{ date: '2026-12-26', meal: 'lunch', data: 'data:image/jpeg;base64,AAAA' }, { date: '2026-12-26', meal: 'junk', data: 'data:image/jpeg;base64,AAAA' }]));
+assert.deepEqual(mb.photos.map(p => p.meal), ['lunch', undefined]); assert.deepEqual(mb.state.days['2026-12-26'].meals, { breakfast: { text: 'x' }, lunch: { text: '', pic: 2 }, dinner: { text: '', kcal: 500 } }); assert.equal(C.mealCount(mb.state.days['2026-12-26']), 3);
+
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
 assert.equal(L.SESSIONS.length, 10); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 10);

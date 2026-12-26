@@ -35,7 +35,7 @@
   };
   const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'], PARTS = ['waist', 'hips', 'chest', 'arm', 'thigh'];
   const TYPES = ['Strength', 'Taekwondo', 'Running', 'Walking', 'Swimming', 'Cycling', 'Other'];
-  const mealCount = d => MEALS.filter(m => d?.meals?.[m]?.text).length;
+  const mealCount = d => MEALS.filter(m => { const x = d?.meals?.[m]; return x && (x.text || x.kcal || x.pic); }).length;
   const dayFilled = d => !!d && (['water', 'steps', 'exercise', 'sleep', 'sun', 'mood', 'energy', 'note'].some(k => d[k]) || mealCount(d) > 0 || !!(d.ch && (d.ch.done || d.ch.n)));
   /* A day counts when anything was logged on it: a check-in, a weight or a workout. */
   const activeDays = s => new Set([...Object.keys(s.days).filter(k => dayFilled(s.days[k])), ...s.weights.map(w => w.date), ...s.workouts.map(w => w.date)]);
@@ -166,7 +166,7 @@
       for (const k of ['water', 'steps', 'exercise', 'sleep', 'sun']) if (within(d[k], LIMITS[k])) c[k] = d[k];
       for (const [k, max] of [['mood', 5], ['energy', 3]]) if (Number.isInteger(d[k]) && d[k] >= 1 && d[k] <= max) c[k] = d[k];
       if (typeof d.note === 'string') c.note = d.note.slice(0, 1000);
-      for (const m of MEALS) { const x = d.meals?.[m]; if (x && typeof x.text === 'string' && x.text) (c.meals ||= {})[m] = { text: x.text.slice(0, 300), ...(within(x.kcal, [1, 10000]) ? { kcal: x.kcal } : {}) }; }
+      for (const m of MEALS) { const x = d.meals?.[m]; if (!x || typeof x !== 'object') continue; const o = { text: typeof x.text === 'string' ? x.text.slice(0, 300) : '', ...(within(x.kcal, [1, 10000]) ? { kcal: x.kcal } : {}), ...(Number.isInteger(x.pic) && within(x.pic, [1, 4]) ? { pic: x.pic } : {}) }; if (o.text || o.kcal || o.pic) (c.meals ||= {})[m] = o; }
       if (d.ch && CHALLENGES.some(x => x.id === d.ch.id)) c.ch = { id: d.ch.id, n: within(d.ch.n, [0, 1e6]) ? d.ch.n : 0, ...(d.ch.done === true ? { done: true } : {}) };
       out.days[date] = c;
     }
@@ -199,7 +199,7 @@
     }
     /* undefined = an older backup made before photos existed, so photos on the device are left alone. */
     let photos;
-    if (Array.isArray(raw.photos)) { photos = []; for (const x of raw.photos) if (x && isDate(x.date) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.data)) photos.push({ date: x.date, data: x.data }); else skipped++; }
+    if (Array.isArray(raw.photos)) { photos = []; for (const x of raw.photos) if (x && isDate(x.date) && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.data)) photos.push({ date: x.date, data: x.data, ...(MEALS.includes(x.meal) ? { meal: x.meal } : {}) }); else skipped++; }
     if (isDate(s.lastBackup)) out.lastBackup = s.lastBackup;
     if (typeof s.reached === 'number') out.reached = s.reached;
     return { state: out, skipped, photos };

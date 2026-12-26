@@ -9,7 +9,7 @@ const FLOAT = [$('#toast'), $('#medal'), $('#fx')], park = () => document.body.a
 const view = $('#view'), nav = $('#nav'), sheet = $('#sheet');
 
 /* ---------- state ---------- */
-let S = load(), known = new Set(), PH = [], wtab = 'lib', week = C.monday(C.today()), tab = 'home', range = 30, ciDate = C.today(), shownKg = null, step = 0, draft = null, pending = null;
+let S = load(), known = new Set(), PH = [], MP = { date: '', list: [] }, wtab = 'lib', week = C.monday(C.today()), tab = 'home', range = 30, ciDate = C.today(), shownKg = null, step = 0, draft = null, pending = null;
 function load() {
   try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.v === 1) return Object.assign(C.blank(), r); } catch {}
   return C.blank();
@@ -254,7 +254,7 @@ const VIEWS = {
       <section class="card"><div class="row"><h2><label for="sleep">Sleep</label></h2><p class="mid s" id="sleepv">${d.sleep ? `${d.sleep}<small>hours</small>` : '<small>Not set</small>'}</p></div><input id="sleep" type="range" min="0" max="14" step="0.5" value="${d.sleep || 0}" style="--p:${(d.sleep || 0) / 14}"></section>
       <section class="card"><h2>Mood</h2><div class="opts faces" role="group" aria-label="Mood">${MOODS.map((m, i) => `<button type="button" data-act="pick" data-k="mood" data-v="${i + 1}" aria-pressed="${d.mood === i + 1}">${face(i + 1)}<span>${m}</span></button>`).join('')}</div>
         <h2 class="gap">Energy</h2><div class="opts" role="group" aria-label="Energy">${ENERGY.map((m, i) => `<button type="button" data-act="pick" data-k="energy" data-v="${i + 1}" aria-pressed="${d.energy === i + 1}">${m}</button>`).join('')}</div></section>
-      <section class="card meals"><h2>Meals</h2>${C.MEALS.map(m => { const x = d.meals?.[m] || {}; return `<details name="meal" ${openMeal === m ? 'open' : ''}><summary><b>${cap(m)}</b><span data-sum="${m}">${esc(x.text) || 'Add'}</span></summary><div class="meal"><label>What did you eat?<input data-meal="${m}" data-f="text" maxlength="300" value="${esc(x.text)}"></label><label>Calories (optional)<input data-meal="${m}" data-f="kcal" type="number" inputmode="numeric" min="1" max="10000" value="${x.kcal || ''}"></label></div></details>`; }).join('')}</section>
+      <section class="card meals"><h2>Meals</h2>${C.MEALS.map(m => { const x = d.meals?.[m] || {}; return `<details name="meal" ${openMeal === m ? 'open' : ''}><summary><b>${cap(m)}</b><span class="m-r"><i data-thumb="${m}"></i><span data-sum="${m}">${esc(mealSum(x))}</span></span></summary><div class="meal"><label>What did you eat?<input data-meal="${m}" data-f="text" maxlength="300" value="${esc(x.text)}"></label><label>Calories (optional)<input data-meal="${m}" data-f="kcal" type="number" inputmode="numeric" min="1" max="10000" value="${x.kcal || ''}"></label><div class="mpics" data-pics="${m}"></div></div></details>`; }).join('')}</section>
       <section class="card"><label>Note<textarea id="note" rows="3" maxlength="1000" placeholder="How did the day go?">${esc(d.note)}</textarea></label></section>`;
   },
   profile() {
@@ -347,6 +347,7 @@ function render(keep) {
   const at = TABS.findIndex(t => t && t[0] === on); $('.pill', nav).hidden = at < 0; if (at >= 0) nav.style.setProperty('--at', at);
   if (tab === 'home') { const kg = C.currentKg(S); count($('#kg'), C.toUnit(shownKg ?? S.profile.startKg, U()), C.toUnit(kg, U())); shownKg = kg; playDial(); }
   if (tab === 'checkin') requestAnimationFrame(() => $('#fill')?.style.setProperty('--l', waterPct(ciDate) + '%'));
+  if (tab === 'checkin') showMealPics();
   if (tab === 'training') paintTimer(true);
   paintNavTimer(); drawChart(); scrollTo(0, keep ? y : 0);
 }
@@ -405,7 +406,7 @@ function setDay(k, v) {
 /* ---------- backup ---------- */
 async function backup() {
   const prev = S.lastBackup; S.lastBackup = C.today();
-  const name = `miq-journey-backup-${C.today()}.json`, text = C.makeBackup(S, await Promise.all(PH.map(async p => ({ date: p.date, data: await toData(p.blob) })))), file = new File([text], name, { type: 'application/json' });
+  const name = `miq-journey-backup-${C.today()}.json`, text = C.makeBackup(S, await Promise.all((await allPhotos().catch(() => PH)).map(async p => ({ date: p.date, ...(p.meal && { meal: p.meal }), data: await toData(p.blob) })))), file = new File([text], name, { type: 'application/json' });
   try {
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
     else throw 0;
@@ -427,8 +428,8 @@ function restore() {
   inp.click();
 }
 async function swap(next, msg, photos) {
-  const old = S, oldKnown = known, oldPh = PH.map(p => ({ date: p.date, blob: p.blob }));
-  if (photos && !photos.length && !PH.length) photos = null;
+  const old = S, oldKnown = known, oldPh = photos ? await allPhotos().catch(() => []) : [];
+  if (photos && !photos.length && !oldPh.length) photos = null;
   if (photos) { try { await setPhotos(photos); } catch { return toast('The photos could not be stored, so nothing was changed.'); } }
   S = next; meet(); if (!save()) { S = old; known = oldKnown; if (photos) await setPhotos(oldPh).catch(() => {}); return; }
   const home = () => { shownKg = null; tab = 'home'; if (location.hash) history.replaceState(null, '', location.pathname + location.search); render(); };
@@ -437,12 +438,13 @@ async function swap(next, msg, photos) {
 }
 
 /* ---------- meals and quick log ---------- */
+const mealSum = x => x?.text || (x?.kcal ? `${x.kcal} kcal` : x?.pic ? 'Photo' : 'Add');
 function setMeal(t) {
   const d = S.days[ciDate] ||= {}, all = d.meals ||= {}, m = t.dataset.meal, x = { ...all[m] }, box = t.closest('.meal');
   x.text = $('[data-f=text]', box).value.trim(); const k = Math.round(parseFloat($('[data-f=kcal]', box).value)); if (k >= 1 && k <= 10000) x.kcal = k; else delete x.kcal;
-  if (x.text) all[m] = x; else delete all[m];
+  if (x.text || x.kcal || x.pic) all[m] = x; else delete all[m];
   if (!Object.keys(all).length) delete d.meals;
-  $(`[data-sum=${m}]`).textContent = x.text || 'Add'; dayChanged(ciDate);
+  $(`[data-sum=${m}]`).textContent = mealSum(x); dayChanged(ciDate);
 }
 function quickSheet() {
   const b = (act, ic, t, s, k = 'red') => `<button type="button" class="card tile k-${k}" data-act="${act}"><span class="tile-top">${I(ic)}</span><b>${t}</b><span class="hint">${s}</span></button>`;
@@ -705,15 +707,27 @@ function saveMeasure(f) {
 
 /* ---------- photos: kept in IndexedDB, resized before saving ---------- */
 let dbp, draftPhoto;
-const idb = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open('miq-weight-loss', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id', autoIncrement: true }); r.onsuccess = () => ok(r.result); r.onerror = () => { dbp = null; no(r.error); }; });
-const photoTx = async fn => { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction('photos', 'readwrite'), r = fn(t.objectStore('photos')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
+/* Two stores: photos (before and after) and meals. Meal photos are read one day at a time, so a year of them never fills the memory. */
+const idb = () => dbp ||= new Promise((ok, no) => {
+  const r = indexedDB.open('miq-weight-loss', 2);
+  r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos', { keyPath: 'id', autoIncrement: true }); if (!d.objectStoreNames.contains('meals')) d.createObjectStore('meals', { keyPath: 'id', autoIncrement: true }).createIndex('date', 'date'); };
+  r.onblocked = () => toast('Close other tabs with this app to see your photos.');
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbp = null; }; ok(r.result); }; r.onerror = () => { dbp = null; no(r.error); };
+});
+const photoTx = async (fn, store = 'photos') => { const d = await idb(); return new Promise((ok, no) => { const t = d.transaction(store, 'readwrite'), r = fn(t.objectStore(store), t); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
 /* Stored as plain bytes, because some iPhone versions lose Blobs kept in IndexedDB. */
-const bytes = async p => ({ date: p.date, buf: await p.blob.arrayBuffer() });
+const bytes = async p => ({ date: p.date, ...(p.meal && { meal: p.meal }), buf: await p.blob.arrayBuffer() });
+const jpeg = p => new Blob([p.buf], { type: 'image/jpeg' });
+const allPhotos = async () => [...await photoTx(s => s.getAll()), ...await photoTx(s => s.getAll(), 'meals')].map(p => ({ date: p.date, meal: p.meal, blob: jpeg(p) }));
 async function loadPhotos(quiet) {
   try { const all = await photoTx(s => s.getAll()); PH.forEach(p => URL.revokeObjectURL(p.url)); PH = C.sorted(all.map(p => { const blob = new Blob([p.buf], { type: 'image/jpeg' }); return { id: p.id, date: p.date, blob, url: URL.createObjectURL(blob) }; })); } catch { PH = []; }
   if (!quiet && tab === 'progress' && S.profile) render(true);
 }
-async function setPhotos(list) { const rows = await Promise.all(list.map(bytes)); await photoTx(s => { s.clear(); rows.forEach(r => s.add(r)); }); await loadPhotos(true); }
+async function setPhotos(list) {
+  const rows = await Promise.all(list.map(bytes)), d = await idb();
+  await new Promise((ok, no) => { const t = d.transaction(['photos', 'meals'], 'readwrite'), a = t.objectStore('photos'), b = t.objectStore('meals'); a.clear(); b.clear(); rows.forEach(r => (r.meal ? b : a).add(r)); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); });
+  MP.date = ''; await loadPhotos(true);
+}
 const toData = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 const toBlob = d => new Blob([Uint8Array.from(atob(d.split(',')[1]), c => c.charCodeAt(0))], { type: 'image/jpeg' });
 function photoView() {
@@ -721,19 +735,50 @@ function photoView() {
   const a = PH[0], b = PH.at(-1), lab = p => nice(p.date, { day: 'numeric', month: 'short', year: 'numeric' });
   return `${PH.length > 1 ? `<div class="cmp" style="--x:50%"><img src="${a.url}" alt="Before, ${lab(a)}"><img src="${b.url}" alt="After, ${lab(b)}"><span>${lab(a)}</span><span>${lab(b)}</span><i>${I('left')}${I('right')}</i><input id="cmp" type="range" min="0" max="100" value="50" aria-label="Compare before and after"></div>` : '<p class="hint pad">Add one more photo to compare.</p>'}<div class="shots">${[...PH].reverse().map(p => `<button type="button" data-act="ph-open" data-v="${p.id}" aria-label="Photo from ${lab(p)}"><img src="${p.url}" alt="" loading="lazy">${nice(p.date)}</button>`).join('')}</div>`;
 }
-function pickPhoto() {
+/* Opens the camera or gallery and hands back a smaller JPEG. */
+function choosePhoto(max, quality, done) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
   inp.onchange = async () => {
-    const f = inp.files[0]; if (!f) return; const url = URL.createObjectURL(f);
+    const f = inp.files[0]; if (!f) return; const url = URL.createObjectURL(f); let blob;
     try {
       const im = new Image(); im.src = url; await im.decode();
-      const k = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); draftPhoto = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (!draftPhoto) throw 0;
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', quality)); if (!blob) throw 0;
     } catch { return toast('This picture could not be opened. Try a JPG or PNG.'); } finally { URL.revokeObjectURL(url); }
-    photoSheet();
+    done(blob);
   };
   inp.click();
 }
+const pickPhoto = () => choosePhoto(1280, .82, b => { draftPhoto = b; photoSheet(); });
+
+/* ---------- meal photos ---------- */
+const MAXPICS = 4;
+async function showMealPics(force) {
+  const date = ciDate;
+  if (force || MP.date !== date) {
+    let rows = []; try { rows = await photoTx(s => s.index('date').getAll(date), 'meals'); } catch {}
+    if (date !== ciDate) return; MP.list.forEach(p => URL.revokeObjectURL(p.url)); MP = { date, list: rows.map(p => ({ id: p.id, meal: p.meal, url: URL.createObjectURL(jpeg(p)) })) };
+  }
+  for (const box of $$('[data-pics]')) {
+    const m = box.dataset.pics, l = MP.list.filter(p => p.meal === m), t = $(`[data-thumb=${m}]`);
+    box.innerHTML = l.map((p, i) => `<button type="button" data-act="mp-open" data-v="${p.id}" aria-label="Open ${m} photo ${i + 1}"><img src="${p.url}" alt=""></button>`).join('') + (l.length < MAXPICS ? `<button type="button" class="add ${l.length ? '' : 'wide'}" data-act="mp-add" data-v="${m}" aria-label="Add ${m} photo">${I('cam')}${l.length ? '' : 'Add photo'}</button>` : '');
+    t.innerHTML = l.length ? `<img src="${l[0].url}" alt="">` : '';
+  }
+}
+/* Keeps the number of photos with the meal, so a photo alone counts as a logged meal. */
+function countPics(date, m, n) {
+  const d = S.days[date] ||= {}, all = d.meals ||= {}, x = { text: '', ...all[m] }; if (n) x.pic = n; else delete x.pic;
+  if (x.text || x.kcal || x.pic) all[m] = x; else delete all[m]; if (!Object.keys(all).length) delete d.meals;
+  const ok = dayChanged(date), s = date === ciDate && $(`[data-sum=${m}]`); if (s) s.textContent = mealSum(x); return ok;
+}
+const picCount = async (date, m) => (await photoTx(s => s.index('date').getAll(date), 'meals')).filter(p => p.meal === m).length;
+async function putMealPic(row) { await photoTx(s => s.add(row), 'meals'); countPics(row.date, row.meal, await picCount(row.date, row.meal)); if (tab === 'checkin') await showMealPics(true); }
+const MEALPIC = {
+  'mp-add': b => { const date = ciDate, meal = b.dataset.v; choosePhoto(960, .74, async blob => { try { await putMealPic(await bytes({ date, meal, blob })); } catch { return toast('The photo could not be saved. Your storage may be full.'); } buzz(18); toast('Photo added'); }); },
+  'mp-open': b => { const p = MP.list.find(x => x.id === +b.dataset.v); openSheet(`${head(cap(p.meal))}<div class="form m-view"><img class="big-ph" src="${p.url}" alt="${cap(p.meal)} on ${nice(MP.date)}"><button type="button" class="btn text wide" data-act="mp-del" data-v="${p.id}">Delete this photo</button></div>`); },
+  'mp-del': async b => { const id = +b.dataset.v, date = MP.date; let row; try { row = await photoTx(s => s.get(id), 'meals'); await photoTx(s => s.delete(id), 'meals'); countPics(date, row.meal, await picCount(date, row.meal)); } catch { return toast('The photo could not be deleted. Try again.'); }
+    sheet.close(); if (tab === 'checkin') await showMealPics(true); const { id: _, ...keep } = row; toast('Photo deleted', 'Undo', () => putMealPic(keep).catch(() => toast('The photo could not be restored.'))); }
+};
 let sheetUrl;
 function photoSheet(id) {
   const p = id && PH.find(x => x.id === id); URL.revokeObjectURL(sheetUrl); sheetUrl = p ? '' : URL.createObjectURL(draftPhoto);
@@ -787,10 +832,10 @@ const ACT = {
   'ob-next': () => { step = 1; onboard(); }, 'ob-back': () => { step--; onboard(); }, 'ob-done': finish,
   'ob-unit': b => { const f = $('#obform'), u = draft.unit, x = new FormData(f), kg = k => { const n = parseFloat(x.get(k)); return isNaN(n) ? undefined : C.toKg(n, u); };
     Object.assign(draft, { name: x.get('name'), height: x.get('height'), startDate: x.get('startDate'), startKg: kg('start'), currentKg: kg('current'), unit: b.dataset.v }); onboard(); },
-  'do-restore': async () => { const r = pending; pending = null; if (r) swap(r.state, 'Backup restored', r.photos && await Promise.all(r.photos.map(async p => ({ date: p.date, blob: await (toBlob(p.data)) })))); },
+  'do-restore': async () => { const r = pending; pending = null; if (r) swap(r.state, 'Backup restored', r.photos && await Promise.all(r.photos.map(async p => ({ date: p.date, meal: p.meal, blob: toBlob(p.data) })))); },
   wipe: () => openSheet(`${head('Delete all my data?')}<p class="hint">This removes your profile, weights, workouts, photos and every check-in from this device. Without a backup file they cannot be recovered later.</p><div class="form"><button type="button" class="btn wide" data-act="backup-first">Back up first</button><button type="button" class="btn ghost wide" data-act="do-wipe">Delete everything</button><button type="button" class="btn text wide" data-act="close">Cancel</button></div>`),
   'backup-first': () => { sheet.close(); backup(); }, 'do-wipe': () => swap(C.blank(), 'All data deleted', []),
-  ...MORE, ...PLAY, ...GYM
+  ...MORE, ...PLAY, ...GYM, ...MEALPIC
 };
 document.addEventListener('click', e => { if (e.target === sheet) return sheet.close(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act]?.(b); });
 document.addEventListener('submit', e => {

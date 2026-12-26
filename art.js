@@ -27,6 +27,13 @@ const legL = { ll: [[91, 134], [80, 122], [83, 154]], fl: [-2, 3, 10] }, legR = 
 const suit = pose({ al: [[80, 92], [66, 114], [58, 134]], ar: [[120, 92], [137, 114], [146, 136]], kb: [146, 138, 0] }, stand);
 const over = pose({ al: [[80, 92], [64, 112], [52, 130]], ar: [[119, 92], [135, 64], [136, 32]], kb: [136, 30, -62] }, stand);
 const high = pose({ al: [[78, 96], [112, 104], [138, 78]], ar: [[108, 94], [128, 104], [146, 78]], ll: [[88, 138], [86, 164], [84, 190]], lr: [[102, 138], [104, 164], [104, 190]], kb: [143, 76, 180], back: ['ll', 'al'] }, guard);
+/* Knee moves, seen from the side. prop is what the body leans on or sits on. */
+const PROP = '#2B3446', EDGE = '#8D98AD';
+const PROPS = { wall: `<path d="M44 24H58V191H44Z" fill="${PROP}" stroke="${EDGE}" stroke-width="2"/>`, hold: `<path d="M160 24H174V191H160Z" fill="${PROP}" stroke="${EDGE}" stroke-width="2"/>`, box: `<path d="M56 166H106V191H56Z" fill="${PROP}" stroke="${EDGE}" stroke-width="2"/><path d="M56 173H106" stroke="${EDGE}" stroke-width="1.500"/>` };
+const wallUp = pose({ prop: 'wall', head: [84, 54], s: [[71, 92], [95, 92]], h: [[73, 136], [91, 136]], al: [[73, 95], [72, 118], [80, 136]], ar: [[94, 95], [102, 116], [104, 136]], ll: [[80, 138], [94, 164], [108, 190]], lr: [[88, 138], [106, 162], [120, 190]], fl: [5, 2, 0], fr: [5, 2, 0] }, guard);
+const seat = pose({ prop: 'box', head: [86, 72], s: [[73, 110], [97, 110]], h: [[75, 151], [91, 151]], al: [[75, 113], [62, 134], [66, 156]], ar: [[95, 113], [102, 134], [92, 154]], ll: [[82, 153], [118, 156], [118, 190]], lr: [[90, 153], [126, 155], [127, 190]], fl: [5, 2, 0], fr: [5, 2, 0] }, guard);
+const curl = pose({ prop: 'hold', al: [[79, 95], [112, 104], [150, 94]], ar: [[109, 95], [130, 108], [152, 98]], ll: [[90, 138], [92, 164], [92, 190]], lr: [[102, 138], [104, 164], [102, 190]], back: ['ll', 'al'] }, guard);
+const flat = pose({ al: [[66, 180], [82, 189], [100, 190]], ar: [[66, 180], [84, 188], [104, 190]], back: ['ar', 'll'] }, lie);
 const V = 60;
 /* frames: [pose, ms to reach it, ms to hold]. */
 const MOVES = {
@@ -58,11 +65,16 @@ const MOVES = {
   kbdrag: [[pose({ kb: [116, 158, 0], kbBack: true }, push), 500, 150], [pose({ al: [[72, 134], [92, 150], [114, 158]], kb: [116, 158, 0], kbBack: true }, push), 420, 120], [pose({ al: [[72, 134], [84, 154], [94, 164]], kb: [94, 166, 0] }, push), 700, 200], [pose({ kb: [94, 166, 0] }, push), 380, 250], [pose({ ar: [[72, 134], [88, 150], [94, 162]], kb: [94, 166, 0], back: ['ll'] }, push), 420, 120], [pose({ ar: [[72, 134], [94, 148], [114, 156]], kb: [116, 158, 0], kbBack: true }, push), 700, 200]],
   kbhigh: [[high, 380, 80], [pose({ lr: [[104, 134], [136, 126], [126, 156]], fr: [5, 2, 20] }, high), 420, 320], [high, 380, 80], [pose({ ll: [[90, 134], [124, 126], [114, 156]], fl: [5, 2, 20] }, high), 420, 320]],
   kbcarry: [[pose(stepL, over), 420, 60], [shift(pose({ kb: [136, 28, -62] }, over), 0, -2), 240, 0], [pose(stepR, over), 420, 60], [shift(pose({ kb: [136, 28, -62] }, over), 0, -2), 240, 0]],
+  wallsit: [[wallUp, 900, 250], [pose({ head: [84, 72], s: [[71, 110], [95, 110]], h: [[73, 152], [91, 152]], al: [[73, 113], [80, 134], [102, 146]], ar: [[94, 113], [102, 134], [120, 144]], ll: [[80, 153], [114, 156], [112, 190]], lr: [[88, 153], [124, 154], [124, 190]] }, wallUp), 1100, 2600]],
+  legext: [[seat, 900, 300], [pose({ lr: [[90, 153], [128, 151], [166, 146]], fr: [4, -5, -78] }, seat), 900, 900]],
+  sitstand: [[pose({ head: [116, 54], s: [[99, 92], [125, 92]], h: [[102, 136], [120, 136]], al: [[101, 95], [104, 118], [112, 136]], ar: [[124, 95], [132, 116], [130, 136]], ll: [[106, 138], [112, 164], [114, 190]], lr: [[116, 138], [122, 164], [127, 190]] }, seat), 900, 300], [pose({ head: [98, 72], s: [[80, 110], [104, 112]], al: [[82, 114], [114, 118], [142, 112]], ar: [[103, 115], [126, 120], [150, 114]] }, seat), 1200, 250]],
+  legraise: [[pose({ lr: [[110, 176], [144, 182], [174, 184]], fr: [4, -4, 80] }, flat), 900, 300], [pose({ lr: [[110, 176], [142, 156], [168, 138]], fr: [1, -6, 48] }, flat), 900, 900]],
+  hamcurl: [[curl, 800, 300], [pose({ lr: [[102, 138], [102, 164], [70, 162]], fr: [-4, 1, 88] }, curl), 800, 800]],
   tul: [[pose({ al: [[80, 92], [64, 114], [92, 124]], ar: [[120, 92], [136, 114], [108, 124]] }), 600, 700], [pose({ head: [96, 60], s: [[79, 98], [113, 98]], h: [[86, 140], [108, 140]], al: [[79, 100], [62, 118], [80, 136]], ar: [[113, 100], [126, 112], [86, 96]], ll: [[90, 142], [70, 166], [48, 190]], lr: [[104, 142], [138, 154], [142, 190]] }, guard), 480, 60], [pose({ head: [96, 60], s: [[79, 98], [113, 98]], h: [[86, 140], [108, 140]], al: [[79, 100], [62, 118], [80, 136]], ar: [[113, 100], [134, 120], [152, 142]], ll: [[90, 142], [70, 166], [48, 190]], lr: [[104, 142], [138, 154], [142, 190]] }, guard), 200, 600], [pose({ head: [96, 60], s: [[79, 98], [113, 98]], h: [[86, 140], [108, 140]], al: [[79, 100], [112, 106], [150, 102]], ar: [[113, 100], [122, 122], [104, 136]], ll: [[90, 142], [70, 166], [48, 190]], lr: [[104, 142], [138, 154], [142, 190]], open: true }, guard), 200, 700]]
 };
 const at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], xy = p => p.map(n => n.toFixed(1)).join(' ');
 const mix = (a, b, t) => Array.isArray(a) ? a.map((x, i) => mix(x, b[i], t)) : typeof a === 'number' ? a + (b - a) * t : t < .5 ? a : b;
-const blend = (a, b, t) => { const o = {}; for (const k of ['head', 's', 'h', 'al', 'ar', 'll', 'lr', 'fl', 'fr', 'look', 't']) o[k] = mix(a[k], b[k], t); const n = t < .5 ? a : b; return { ...o, open: n.open, closed: n.closed, back: n.back, fist: n.fist, kb: a.kb && b.kb && mix(a.kb, b.kb, t), kbBack: n.kbBack }; };
+const blend = (a, b, t) => { const o = {}; for (const k of ['head', 's', 'h', 'al', 'ar', 'll', 'lr', 'fl', 'fr', 'look', 't']) o[k] = mix(a[k], b[k], t); const n = t < .5 ? a : b; return { ...o, open: n.open, closed: n.closed, back: n.back, fist: n.fist, kb: a.kb && b.kb && mix(a.kb, b.kb, t), kbBack: n.kbBack, prop: n.prop }; };
 const bell = ([x, y, r]) => `<g class="kb" transform="translate(${xy([x, y])}) rotate(${r.toFixed(1)})"><path d="M-8 14L-9 2Q-8 -3 0 -3T9 2L8 14" stroke="#8D98AD" stroke-width="5"/><circle cy="21" r="13.500" fill="#232B3B" stroke="#8D98AD" stroke-width="2"/><path d="M-8 17a9 9 0 0 1 5 -5" stroke="#fff" stroke-opacity=".45" stroke-width="2.500"/></g>`;
 const TOP = '#1B1E27', TIGHT = '#444B5A', RIM = '#8391AC', FACE = '#EDB98A', LINE = '#12141B';
 /* Tae, kwon, do. */
@@ -117,7 +129,7 @@ function figure(p, belt = '#F4F6FB', name = '', flip, suit) {
     <path d="M${xy(on(mid, -10, -8))}L${xy(on(mid, -9, -2))}L${xy(on(mid, 0, 4))}L${xy(on(mid, 9, -2))}L${xy(on(mid, 10, -8))}" stroke="${RIM}" stroke-width="9.5"/><path d="M${xy(on(mid, -10, -8))}L${xy(on(mid, -9, -2))}L${xy(on(mid, 0, 4))}L${xy(on(mid, 9, -2))}L${xy(on(mid, 10, -8))}" stroke="${TOP}" stroke-width="7"/>
     <path d="M${xy(on(mid, 0, 2))}L${xy(on(mid, 0, 19))}" stroke="${trim}" stroke-width="3"/>${logo}`;
   const kb = p.kb ? bell(p.kb) : '', m = f * .8;
-  return `${p.kbBack ? kb : ''}${back.map(L).join('')}${['ll', 'lr'].filter(q => !back.includes(q)).map(L).join('')}
+  return `${PROPS[p.prop] || ''}${p.kbBack ? kb : ''}${back.map(L).join('')}${['ll', 'lr'].filter(q => !back.includes(q)).map(L).join('')}
     <path d="M${xy(at(mid, p.head, .05))}L${xy(at(mid, p.head, .55))}" stroke="#D29A6B" stroke-width="13"/>
     ${top}
     <g class="head" transform="translate(${xy([x, y])}) rotate(${p.t.toFixed(1)}) scale(.9)">
@@ -135,7 +147,7 @@ function figure(p, belt = '#F4F6FB', name = '', flip, suit) {
 const group = (inner, cls = '', attr = '') => `<g class="fighter ${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round" ${attr}>${inner}</g>`;
 const fighter = (name, belt, suit) => group(figure(POSES[name], belt, name, 0, suit), name);
 /* The frame that shows an exercise best when it stands still. */
-const KEY = { front: 2, turning: 2, side: 2, downward: 1, squat: 1, lunge: 1, jacks: 1, crunch: 1, bridge: 1, fold: 1, reach: 1, tul: 3, block: 1, circles: 1, kbdead: 1, kbmarch: 1, kbdrag: 2, kbhigh: 1 };
+const KEY = { front: 2, turning: 2, side: 2, downward: 1, squat: 1, lunge: 1, jacks: 1, crunch: 1, bridge: 1, fold: 1, reach: 1, tul: 3, block: 1, circles: 1, kbdead: 1, kbmarch: 1, kbdrag: 2, kbhigh: 1, wallsit: 1, legext: 1, sitstand: 1, legraise: 1, hamcurl: 1 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function frameAt(id, ms) {
   const fr = MOVES[id], total = fr.reduce((n, f) => n + f[1] + f[2], 0); let t = ms % total;

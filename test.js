@@ -84,7 +84,7 @@ sf.weights[0].kg = 81; assert(!C.shareFacts(sf, '2026-12-28').all.some(x => x.id
 
 // Library
 const L = require('./library.js'), moves = [...require('fs').readFileSync('./art.js', 'utf8').matchAll(/^  (\w+): \[\[/gm)].map(m => m[1]);
-assert.equal(L.SESSIONS.length, 11); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 11);
+assert.equal(L.SESSIONS.length, 12); assert.equal(new Set(L.SESSIONS.map(s => s.id)).size, 12);
 for (const s of L.SESSIONS) assert(L.COLOR[s.type]);
 for (const id of Object.keys(L.EX)) assert(moves.includes(id), 'no drawing for ' + id);
 for (const s of L.SESSIONS) {

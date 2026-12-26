@@ -1,5 +1,5 @@
 /* Network first, saved copy when offline. Other apps share this github.io address, so only our own caches are touched. */
-const PREFIX = 'miq-weight-loss-', CACHE = PREFIX + 'v15';
+const PREFIX = 'miq-weight-loss-', CACHE = PREFIX + 'v16';
 const FILES = ['./', 'index.html', 'styles.css', 'core.js', 'art.js', 'library.js', 'app.js', 'manifest.webmanifest', 'icons/miq-belt-192.png', 'icons/miq-belt-512.png', 'icons/miq-belt-180.png',
   'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2',
   'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
